@@ -116,9 +116,22 @@ fn find_email_for_uuid(bytes: &[u8], account_uuid: &str) -> Option<String> {
     None
 }
 
-fn last_known_account_uuid(user_data_dir: &Path) -> Option<String> {
+/// Uuid of the account currently signed in to Desktop, from `config.json`.
+///
+/// `lastKnownAccountUuid` survives a sign-out, so an (encrypted) OAuth token
+/// cache must also be present. Only its presence is checked, never its value.
+fn signed_in_account_uuid(user_data_dir: &Path) -> Option<String> {
     let raw = fs::read_to_string(user_data_dir.join("config.json")).ok()?;
     let value: serde_json::Value = serde_json::from_str(&raw).ok()?;
+    let has_token = ["oauth:tokenCacheV2", "oauth:tokenCache"].iter().any(|k| {
+        value
+            .get(*k)
+            .and_then(|v| v.as_str())
+            .is_some_and(|s| !s.is_empty())
+    });
+    if !has_token {
+        return None;
+    }
     let uuid = value.get("lastKnownAccountUuid")?.as_str()?;
     (uuid.len() == 36).then(|| uuid.to_string())
 }
@@ -143,11 +156,15 @@ fn leveldb_files(dir: &Path) -> Vec<PathBuf> {
 
 /// Email of the account signed in to Claude Desktop in `user_data_dir`.
 pub fn read_desktop_account(user_data_dir: &Path) -> Option<AccountInfo> {
-    let uuid = last_known_account_uuid(user_data_dir)?;
+    let uuid = signed_in_account_uuid(user_data_dir)?;
+    scan_desktop_account(user_data_dir, &uuid)
+}
+
+fn scan_desktop_account(user_data_dir: &Path, uuid: &str) -> Option<AccountInfo> {
     leveldb_files(&user_data_dir.join(INDEXED_DB_DIR))
         .iter()
         .filter_map(|f| fs::read(f).ok())
-        .find_map(|bytes| find_email_for_uuid(&bytes, &uuid))
+        .find_map(|bytes| find_email_for_uuid(&bytes, uuid))
         .map(|email| AccountInfo { email, organization_name: None })
 }
 
@@ -177,9 +194,8 @@ fn hash_file_meta(path: &Path, h: &mut DefaultHasher) {
     }
 }
 
-fn desktop_fingerprint(user_data_dir: &Path) -> u64 {
+fn leveldb_fingerprint(user_data_dir: &Path) -> u64 {
     let mut h = DefaultHasher::new();
-    hash_file_meta(&user_data_dir.join("config.json"), &mut h);
     let mut files = leveldb_files(&user_data_dir.join(INDEXED_DB_DIR));
     files.sort();
     for f in &files {
@@ -198,6 +214,8 @@ fn cli_fingerprint(claude_config_dir: &Path) -> u64 {
 #[derive(Debug, Default)]
 pub struct AccountCache {
     entries: HashMap<PathBuf, (u64, Option<AccountInfo>)>,
+    /// Desktop: signed-in uuid, LevelDB fingerprint, result.
+    desktop: HashMap<PathBuf, (Option<String>, u64, Option<AccountInfo>)>,
 }
 
 impl AccountCache {
@@ -217,11 +235,28 @@ impl AccountCache {
         value
     }
 
+    /// The IndexedDB log changes on almost every write while Desktop runs,
+    /// so a found email is kept as long as the signed-in uuid is unchanged;
+    /// the files are only rescanned while no email has been found yet.
     pub fn desktop(&mut self, user_data_dir: &Path) -> Option<AccountInfo> {
-        let fp = desktop_fingerprint(user_data_dir);
-        self.get_or_read(user_data_dir.join(INDEXED_DB_DIR), fp, || {
-            read_desktop_account(user_data_dir)
-        })
+        let uuid = signed_in_account_uuid(user_data_dir);
+        let key = user_data_dir.to_path_buf();
+        if let Some((cached_uuid, fp, value)) = self.desktop.get(&key) {
+            if *cached_uuid == uuid {
+                if value.is_some() || uuid.is_none() {
+                    return value.clone();
+                }
+                if *fp == leveldb_fingerprint(user_data_dir) {
+                    return None;
+                }
+            }
+        }
+        let fp = leveldb_fingerprint(user_data_dir);
+        let value = uuid
+            .as_deref()
+            .and_then(|u| scan_desktop_account(user_data_dir, u));
+        self.desktop.insert(key, (uuid, fp, value.clone()));
+        value
     }
 
     pub fn cli(&mut self, claude_config_dir: &Path) -> Option<AccountInfo> {
@@ -272,7 +307,7 @@ mod tests {
         if let Some(uuid) = uuid {
             fs::write(
                 dir.join("config.json"),
-                format!(r#"{{"lastKnownAccountUuid":"{uuid}"}}"#),
+                format!(r#"{{"lastKnownAccountUuid":"{uuid}","oauth:tokenCacheV2":"x"}}"#),
             )
             .unwrap();
         }
@@ -289,6 +324,39 @@ mod tests {
             read_desktop_account(&dir),
             Some(AccountInfo { email: "me@example.org".into(), organization_name: None })
         );
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn signed_out_desktop_shows_nothing() {
+        let dir = desktop_dir("signedout", None);
+        fs::write(
+            dir.join("config.json"),
+            format!(r#"{{"lastKnownAccountUuid":"{CURRENT}"}}"#),
+        )
+        .unwrap();
+        fs::write(
+            dir.join(INDEXED_DB_DIR).join("000004.log"),
+            record(CURRENT, "me@example.org"),
+        )
+        .unwrap();
+        assert_eq!(read_desktop_account(&dir), None);
+        let mut cache = AccountCache::default();
+        assert_eq!(cache.desktop(&dir), None);
+
+        fs::write(
+            dir.join("config.json"),
+            format!(r#"{{"lastKnownAccountUuid":"{CURRENT}","oauth:tokenCache":"x"}}"#),
+        )
+        .unwrap();
+        assert_eq!(cache.desktop(&dir).unwrap().email, "me@example.org");
+
+        fs::write(
+            dir.join("config.json"),
+            format!(r#"{{"lastKnownAccountUuid":"{CURRENT}","oauth:tokenCache":""}}"#),
+        )
+        .unwrap();
+        assert_eq!(cache.desktop(&dir), None);
         let _ = fs::remove_dir_all(&dir);
     }
 
