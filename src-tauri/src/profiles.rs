@@ -288,6 +288,11 @@ impl ProfileStore {
         }
     }
 
+    /// Launcher base folder (holds `profiles.json` and the profile folders).
+    pub fn base_dir(&self) -> &Path {
+        &self.base_dir
+    }
+
     /// Returns all configured profiles.
     pub fn list_profiles(&self) -> &[Profile] {
         &self.profiles
