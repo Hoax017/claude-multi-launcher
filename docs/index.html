@@ -109,7 +109,7 @@
         <ul class="free-list">
           <li><span class="ico" style="background:var(--emerald)">0</span><div><b data-i18n="free.l1t">No price, no subscription</b><span data-i18n="free.l1d">No license, no hidden "Pro" tier, no profile limit.</span></div></li>
           <li><span class="ico" style="background:var(--blue)">&lt;/&gt;</span><div><b data-i18n="free.l2t">Open source code</b><span data-i18n="free.l2d">Everything is on GitHub. Read it, build it, improve it.</span></div></li>
-          <li><span class="ico" style="background:var(--violet)">⌂</span><div><b data-i18n="free.l3t">Nothing leaves your machine</b><span data-i18n="free.l3d">No account, no telemetry, no server. Not a single network request to read your usage.</span></div></li>
+          <li><span class="ico" style="background:var(--violet)">⌂</span><div><b data-i18n="free.l3t">Nothing leaves your machine</b><span data-i18n="free.l3d">No account, no telemetry, no server. Usage is read from local files. The only request is an update check on GitHub, which you can turn off.</span></div></li>
           <li><span class="ico" style="background:var(--terracotta)">⊞</span><div><b data-i18n="free.l4t">Windows first, macOS too</b><span data-i18n="free.l4d">Installer, MSI or portable build on Windows. Universal DMG on Mac.</span></div></li>
         </ul>
       </div>
@@ -124,10 +124,10 @@
           </div>
           <p class="eyebrow" data-i18n="priv.eyebrow">Privacy</p>
           <h2 data-i18n="priv.title">Zero tracking.<br /><span class="grad">Nothing leaves your computer.</span></h2>
-          <p class="privacy-lede" data-i18n="priv.text">Claude Launcher has no server, no analytics and no account. It does not phone home, ever. Your profiles, logins and usage stay on your disk, in folders you control.</p>
+          <p class="privacy-lede" data-i18n="priv.text">Claude Launcher has no server, no analytics and no account. It never sends your data anywhere. Your profiles, logins and usage stay on your disk, in folders you control. Its only network call is an update check against GitHub&#39;s public releases, and you can turn it off.</p>
           <ul class="privacy-grid">
             <li><b data-i18n="priv.p1t">No tracking</b><span data-i18n="priv.p1d">No analytics, no telemetry, no crash reporter, no ads.</span></li>
-            <li><b data-i18n="priv.p2t">No data sent</b><span data-i18n="priv.p2d">The app makes no network request of its own. Only the official Claude apps talk to Anthropic, as usual.</span></li>
+            <li><b data-i18n="priv.p2t">No data sent</b><span data-i18n="priv.p2d">The app never sends anything about you. Its only request reads the latest version number from GitHub (can be turned off in Settings). Only the official Claude apps talk to Anthropic, as usual.</span></li>
             <li><b data-i18n="priv.p3t">Logins stay local</b><span data-i18n="priv.p3d">Each session stays in its profile folder on your machine. No token is read, copied or sent anywhere.</span></li>
             <li><b data-i18n="priv.p4t">Check it yourself</b><span data-i18n="priv.p4d">The code is open source: every line can be read and audited on GitHub.</span></li>
           </ul>
@@ -225,7 +225,7 @@
           <details><summary data-i18n="faq.q2">Are these the real Claude apps?</summary><p data-i18n="faq.a2">Yes. Claude Launcher replaces nothing: it launches the official Claude Desktop app and Claude Code CLI you already have installed, with a different data folder per profile.</p></details>
           <details><summary data-i18n="faq.q3">Can I keep two accounts open at the same time?</summary><p data-i18n="faq.a3">Yes. Each profile runs in its own instance with its own login. You switch between them like between two apps.</p></details>
           <details><summary data-i18n="faq.q4">Does this comply with Anthropic's terms?</summary><p data-i18n="faq.a4">The app runs no proxy and intercepts no token. It only launches the official binary with environment variables (<code>CLAUDE_CONFIG_DIR</code>, data folder) specific to each profile. Each account must of course be yours and follow its plan's terms.</p></details>
-          <details><summary data-i18n="faq.q5">Does anything leave my machine?</summary><p data-i18n="faq.a5">No. No account, no telemetry, no server. Even usage is read from files Claude Desktop writes locally.</p></details>
+          <details><summary data-i18n="faq.q5">Does anything leave my machine?</summary><p data-i18n="faq.a5">No. No account, no telemetry, no server. Usage is read from files Claude Desktop writes locally. The only request the app makes is an update check on GitHub&#39;s public releases: it sends nothing about you and can be turned off in Settings.</p></details>
           <details><summary data-i18n="faq.q6">macOS says the app can't be opened.</summary><p data-i18n="faq.a6">The app is not signed by Apple yet. Right-click the app and choose "Open", once. macOS may also ask for Keychain or Apple Events access: that is to read session state and drive Terminal.</p></details>
           <details><summary data-i18n="faq.q7">What about Linux?</summary><p data-i18n="faq.a7">The code is designed for it, but no Linux build is published yet. You can build from source with <code>pnpm tauri build</code>.</p></details>
           <details><summary data-i18n="faq.q8">How can I contribute?</summary><p data-i18n="faq.a8">Issues and pull requests are welcome on <a href="https://github.com/Hoax017/claude-multi-launcher">GitHub</a>.</p></details>
