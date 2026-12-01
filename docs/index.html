@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title data-i18n="meta.title">Claude Launcher - every Claude account, for free</title>
+  <meta name="description" data-i18n-content="meta.desc" content="Free, open source launcher to run several Claude Desktop and Claude Code accounts side by side on Windows and macOS. Isolated profiles, no subscription." />
+  <meta property="og:title" content="Claude Launcher - every Claude account, for free" />
+  <meta property="og:description" content="Several Claude Desktop / Claude Code accounts open at the same time. Free, open source, Windows and macOS." />
+  <meta property="og:image" content="logo.svg" />
+  <meta name="theme-color" content="#0a0a0a" />
+  <link rel="icon" href="logo.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="style.css" />
+  <script>
+    // Apply the saved or browser language before first paint to avoid a flash of English.
+    (function () {
+      var supported = ["en", "zh", "hi", "es", "fr", "ar", "bn", "pt", "ru", "ur"];
+      var pick = null;
+      try { pick = localStorage.getItem("lang"); } catch (e) {}
+      if (supported.indexOf(pick) < 0) {
+        pick = "en";
+        var prefs = navigator.languages || [navigator.language || ""];
+        for (var i = 0; i < prefs.length; i++) {
+          var base = String(prefs[i]).toLowerCase().split("-")[0];
+          if (supported.indexOf(base) >= 0) { pick = base; break; }
+        }
+      }
+      document.documentElement.lang = pick;
+      document.documentElement.dir = pick === "ar" || pick === "ur" ? "rtl" : "ltr";
+      if (pick !== "en") document.documentElement.style.visibility = "hidden";
+    })();
+  </script>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <path id="rosette" d="M -4 -14 L -7 -44 C -7 -47 -3 -49 0 -49 C 3 -49 6 -47 6 -44 L 4 -15 L 18 -40 C 20 -43 24 -43 27 -41 C 30 -39 31 -36 29 -33 L 14 -10 L 39 -25 C 42 -27 46 -26 48 -23 C 50 -20 49 -16 46 -14 L 19 -3 L 46 -3 C 49 -3 51 0 51 3 C 51 6 49 9 46 9 L 18 7 L 42 19 C 45 21 46 25 44 28 C 42 31 38 32 35 30 L 12 14 L 29 36 C 31 39 30 43 27 45 C 24 47 20 46 18 43 L 4 17 L 5 44 C 5 47 2 49 -1 49 C -4 49 -7 47 -7 44 L -4 16 L -21 40 C -23 43 -27 43 -30 41 C -33 39 -34 35 -32 32 L -13 10 L -38 22 C -41 24 -45 22 -47 19 C -49 16 -48 12 -45 10 L -18 2 L -45 -2 C -48 -2 -50 -5 -50 -8 C -50 -11 -48 -14 -45 -14 L -18 -9 L -40 -26 C -43 -28 -43 -32 -41 -35 C -39 -38 -35 -39 -32 -37 L -11 -17 L -24 -40 C -26 -43 -24 -47 -21 -49 C -18 -51 -14 -50 -12 -47 Z" />
+      <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M16.37 12.62c-.02-2.3 1.880-3.4 1.96-3.460-1.07-1.56-2.73-1.78-3.32-1.8-1.41-.14-2.76.83-3.48.83-.72 0-1.82-.81-3-.79-1.54.02-2.96.9-3.76 2.27-1.6 2.78-.41 6.9 1.15 9.16.76 1.1 1.67 2.34 2.86 2.3 1.150-.05 1.58-.74 2.97-.74 1.38 0 1.77.74 2.98.72 1.23-.02 2.01-1.12 2.770-2.23.87-1.28 1.23-2.52 1.25-2.58-.03-.01-2.4-.92-2.42-3.650zM14.1 5.86c.63-.77 1.06-1.83.94-2.9-.91.04-2.02.61-2.67 1.37-.58.67-1.1 1.76-.96 2.8 1.02.08 2.06-.52 2.69-1.27z"/></symbol>
+      <symbol id="i-windows" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5.5 10.4 4.5v7.1H3V5.5zm8.3-1.1L21 3v8.6h-9.7V4.4zM3 12.5h7.4v7.1L3 18.5v-6zm8.3 0H21V21l-9.7-1.4v-7.1z"/></symbol>
+      <symbol id="i-download" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14"/></symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></g></symbol>
+      <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.1-1.46-1.1-1.46-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.340 1.08 2.91.83.09-.65.35-1.08.63-1.33-2.22-.25-4.55-1.11-4.55-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.65 0 0 .84-.27 2.75 1.02a9.58 9.58 0 0 1 5 0c1.91-1.3 2.75-1.02 2.75-1.02.55 1.38.2 2.4.1 2.65.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.75c0 .27.18.58.69.48A10 10 0 0 0 12 2z"/></symbol>
+    </defs>
+  </svg>
+
+  <header class="topbar" id="topbar">
+    <div class="wrap nav">
+      <a class="wordmark" href="#top"><img src="logo.svg" alt="" width="32" height="32" />Claude <span>Launcher</span></a>
+      <nav class="navlinks" aria-label="Main">
+        <a href="#features" data-i18n="nav.features">Features</a>
+        <a href="#free" data-i18n="nav.free">Free</a>
+        <a href="#privacy" data-i18n="nav.privacy">Privacy</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/Hoax017/claude-multi-launcher" aria-label="GitHub"><svg width="20" height="20" style="vertical-align:-4px"><use href="#i-github" /></svg></a>
+        <label class="lang">
+          <svg><use href="#i-globe" /></svg>
+          <select id="lang-select" aria-label="Language">
+            <option value="en">English</option>
+            <option value="zh">中文</option>
+            <option value="hi">हिन्दी</option>
+            <option value="es">Español</option>
+            <option value="fr">Français</option>
+            <option value="ar">العربية</option>
+            <option value="bn">বাংলা</option>
+            <option value="pt">Português</option>
+            <option value="ru">Русский</option>
+            <option value="ur">اردو</option>
+          </select>
+        </label>
+        <a class="btn" href="#download"><svg><use href="#i-download" /></svg><span data-i18n="nav.download">Download</span></a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="wrap">
+        <span class="free-pill"><b data-i18n="hero.badge">100% FREE</b> <span data-i18n="hero.pill">Open source · Windows &amp; macOS</span></span>
+        <h1 data-i18n="hero.title">Every Claude account.<br /><span class="grad">Zero cost.</span></h1>
+        <p class="lede" data-i18n="hero.lede">Personal, work, client: every <strong>Claude Desktop</strong> and <strong>Claude Code</strong> account opens in its own isolated profile, <strong>at the same time</strong>. No more logging out to switch accounts. No subscription, no license, no account to create.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary btn-lg js-dl-primary" href="#download"><svg><use href="#i-download" /></svg><span class="js-dl-primary-label" data-i18n="hero.dl">Download for free</span></a>
+          <a class="btn btn-lg" href="https://github.com/Hoax017/claude-multi-launcher"><svg><use href="#i-github" /></svg><span data-i18n="hero.github">View on GitHub</span></a>
+        </div>
+        <p class="cta-meta js-dl-other"></p>
+        <ul class="checks">
+          <li data-i18n="hero.c1">Free, forever</li>
+          <li data-i18n="hero.c2">Open source code</li>
+          <li data-i18n="hero.c3">Your logins stay on your machine</li>
+          <li data-i18n="hero.c4">Zero tracking, no data leaves your computer</li>
+        </ul>
+
+        <div class="mock-wrap">
+          <img class="shot shot-app" data-shot="app" src="screenshots/en/app.png" width="2000" height="1160" alt="Claude Launcher main window with four profiles" data-i18n-alt="shot.appAlt" />
+        </div>
+      </div>
+    </section>
+
+    <!-- Free -->
+    <section class="free" id="free">
+      <div class="wrap free-grid">
+        <div>
+          <p class="eyebrow" data-i18n="free.eyebrow">The price</p>
+          <div class="price"><span data-i18n="free.price">$0</span><small data-i18n="free.forever">forever</small></div>
+          <h2 style="font-size:clamp(1.8rem,3.6vw,2.6rem);font-weight:800;margin-top:28px" data-i18n="free.title">Free. <span class="grad">For real.</span></h2>
+          <p style="color:var(--muted);margin-top:16px;max-width:520px" data-i18n="free.text">Other solutions are paid, closed source, or Mac only. Claude Launcher is free, open source, and runs on Windows as well as Mac. Your money goes into your Claude plans, not into a tool to manage them.</p>
+        </div>
+        <ul class="free-list">
+          <li><span class="ico" style="background:var(--emerald)">0</span><div><b data-i18n="free.l1t">No price, no subscription</b><span data-i18n="free.l1d">No license, no hidden "Pro" tier, no profile limit.</span></div></li>
+          <li><span class="ico" style="background:var(--blue)">&lt;/&gt;</span><div><b data-i18n="free.l2t">Open source code</b><span data-i18n="free.l2d">Everything is on GitHub. Read it, build it, improve it.</span></div></li>
+          <li><span class="ico" style="background:var(--violet)">⌂</span><div><b data-i18n="free.l3t">Nothing leaves your machine</b><span data-i18n="free.l3d">No account, no telemetry, no server. Not a single network request to read your usage.</span></div></li>
+          <li><span class="ico" style="background:var(--terracotta)">⊞</span><div><b data-i18n="free.l4t">Windows first, macOS too</b><span data-i18n="free.l4d">Installer, MSI or portable build on Windows. Universal DMG on Mac.</span></div></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Privacy -->
+    <section class="privacy" id="privacy">
+      <div class="wrap">
+        <div class="privacy-card">
+          <div class="privacy-lock" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><path d="M12 14.5v2.5"/></g></svg>
+          </div>
+          <p class="eyebrow" data-i18n="priv.eyebrow">Privacy</p>
+          <h2 data-i18n="priv.title">Zero tracking.<br /><span class="grad">Nothing leaves your computer.</span></h2>
+          <p class="privacy-lede" data-i18n="priv.text">Claude Launcher has no server, no analytics and no account. It does not phone home, ever. Your profiles, logins and usage stay on your disk, in folders you control.</p>
+          <ul class="privacy-grid">
+            <li><b data-i18n="priv.p1t">No tracking</b><span data-i18n="priv.p1d">No analytics, no telemetry, no crash reporter, no ads.</span></li>
+            <li><b data-i18n="priv.p2t">No data sent</b><span data-i18n="priv.p2d">The app makes no network request of its own. Only the official Claude apps talk to Anthropic, as usual.</span></li>
+            <li><b data-i18n="priv.p3t">Logins stay local</b><span data-i18n="priv.p3d">Each session stays in its profile folder on your machine. No token is read, copied or sent anywhere.</span></li>
+            <li><b data-i18n="priv.p4t">Check it yourself</b><span data-i18n="priv.p4d">The code is open source: every line can be read and audited on GitHub.</span></li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features -->
+    <section id="features" style="padding-top:0">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow" data-i18n="feat.eyebrow">Features</p>
+          <h2 data-i18n="feat.title">One click per account. <span class="grad">That's it.</span></h2>
+          <p data-i18n="feat.text">Claude Launcher starts the official Claude app with an isolated data folder per profile. No proxy, no token interception.</p>
+        </div>
+        <div class="features">
+          <article class="feature"><div class="ico" style="background:var(--terracotta)">⧉</div><h3 data-i18n="feat.f1t">Several accounts open at once</h3><p data-i18n="feat.f1d">Each profile is its own Claude Desktop window, with its own chats and login. A green dot shows what is running.</p></article>
+          <article class="feature"><div class="ico" style="background:var(--blue)">&gt;_</div><h3 data-i18n="feat.f2t">Claude Code too</h3><p data-i18n="feat.f2d">Open a profile's CLI in a terminal, already signed in to the right account through <code>CLAUDE_CONFIG_DIR</code>.</p></article>
+          <article class="feature"><div class="ico" style="background:var(--violet)">◔</div><h3 data-i18n="feat.f3t">Usage at a glance</h3><p data-i18n="feat.f3d">5-hour and 7-day usage for every profile. When one account runs dry, you see which one still has room.</p></article>
+          <article class="feature"><div class="ico" style="background:var(--emerald)">⇥</div><h3 data-i18n="feat.f4t">Always in the tray</h3><p data-i18n="feat.f4d">Every profile one click away from the system tray or menu bar. Plus "Switch to next profile".</p></article>
+          <article class="feature"><div class="ico" style="background:var(--amber)">⇣</div><h3 data-i18n="feat.f5t">Import an existing account</h3><p data-i18n="feat.f5d">Bring the Claude session already signed in on your machine into a profile, without logging in again.</p></article>
+          <article class="feature"><div class="ico" style="background:#52525b">⇄</div><h3 data-i18n="feat.f6t">Shared config</h3><p data-i18n="feat.f6d">Sync <code>CLAUDE.md</code>, MCP servers, skills and commands from a master profile. Authentication stays isolated.</p></article>
+          <article class="feature"><div class="ico" style="background:var(--blue)">$</div><h3 data-i18n="feat.f7t">Environment variables per profile</h3><p data-i18n="feat.f7d">Model, proxy, options: each profile has its own variables, for the CLI and the Desktop app.</p></article>
+          <article class="feature"><div class="ico" style="background:var(--terracotta)">✦</div><h3 data-i18n="feat.f8t">A color per profile</h3><p data-i18n="feat.f8d">Each profile gets its own badge and color, so you know at a glance which account you are on.</p></article>
+          <article class="feature"><div class="ico" style="background:var(--emerald)">≈</div><h3 data-i18n="feat.f9t">Lightweight</h3><p data-i18n="feat.f9d">Built with Tauri and Rust: a few MB, almost no RAM in the background. No Claude binaries duplicated.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tray showcase -->
+    <section class="showcase" style="padding-top:0">
+      <div class="wrap showcase-grid">
+        <div>
+          <p class="eyebrow" data-i18n="tray.eyebrow">System tray &amp; menu bar</p>
+          <h2 data-i18n="tray.title">Every account, <span class="grad">one click away.</span></h2>
+          <p data-i18n="tray.text">Open the tray popup to see which profiles are running, how much usage is left on each, and launch or switch in one click, without opening the main window.</p>
+        </div>
+        <img class="shot shot-tray" data-shot="tray" src="screenshots/en/tray.png" width="1164" height="860" alt="Tray popup listing profiles with usage" data-i18n-alt="shot.trayAlt" />
+      </div>
+    </section>
+
+    <!-- Steps -->
+    <section style="padding-top:0">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow" data-i18n="steps.eyebrow">Getting started</p>
+          <h2 data-i18n="steps.title">Three steps. <span class="grad">Then never again.</span></h2>
+        </div>
+        <div class="steps">
+          <div class="step"><h3 data-i18n="steps.s1t">Create a profile</h3><p data-i18n="steps.s1d">Personal, Work, Client. Pick a color. Or import the account that is already signed in.</p></div>
+          <div class="step"><h3 data-i18n="steps.s2t">Sign in once</h3><p data-i18n="steps.s2d">Launch the profile and sign in to the account you want. The session stays in the profile's folder.</p></div>
+          <div class="step"><h3 data-i18n="steps.s3t">Switch in one click</h3><p data-i18n="steps.s3d">From the app or the tray. Every account stays signed in, open side by side if needed.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Download -->
+    <section class="download free" id="download">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow" data-i18n="dl.eyebrow">Download</p>
+          <h2 data-i18n="dl.title">It's free. <span class="grad">Take it.</span></h2>
+          <p data-i18n="dl.text">Latest version, straight from GitHub releases.</p>
+        </div>
+        <div class="platforms">
+          <article class="platform" data-os="windows">
+            <header><svg><use href="#i-windows" /></svg><div><h3>Windows</h3><div class="sub" data-i18n="dl.winSub">Windows 10 and 11 · x64</div></div></header>
+            <a class="btn btn-primary btn-lg" data-asset="windows-setup" href="https://github.com/Hoax017/claude-multi-launcher/releases/latest"><svg><use href="#i-download" /></svg><span data-i18n="dl.installer">Installer</span> <small>.exe</small></a>
+            <div class="alt-links">
+              <a data-asset="windows-msi" href="https://github.com/Hoax017/claude-multi-launcher/releases/latest">MSI</a>
+              <a data-asset="windows-portable" href="https://github.com/Hoax017/claude-multi-launcher/releases/latest" data-i18n="dl.portable">Portable version</a>
+            </div>
+            <p class="note" data-i18n="dl.winNote">The installer works without admin rights (installs for the current user).</p>
+          </article>
+          <article class="platform" data-os="mac">
+            <header><svg><use href="#i-apple" /></svg><div><h3>macOS</h3><div class="sub" data-i18n="dl.macSub">Apple Silicon and Intel · universal</div></div></header>
+            <a class="btn btn-primary btn-lg" data-asset="macos-dmg" href="https://github.com/Hoax017/claude-multi-launcher/releases/latest"><svg><use href="#i-download" /></svg><span data-i18n="dl.macBtn">Download</span> <small>.dmg</small></a>
+            <div class="alt-links"><a href="https://github.com/Hoax017/claude-multi-launcher/releases" data-i18n="dl.all">All versions</a></div>
+            <p class="note" data-i18n="dl.macNote">Unsigned app: on first launch, right-click the app and choose "Open".</p>
+          </article>
+        </div>
+        <p class="version js-version"><a href="https://github.com/Hoax017/claude-multi-launcher/releases" data-i18n="dl.releases">All releases on GitHub</a></p>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="faq">
+      <div class="wrap">
+        <div class="section-head">
+          <p class="eyebrow">FAQ</p>
+          <h2 data-i18n="faq.title">Good questions.</h2>
+        </div>
+        <div class="faq">
+          <details><summary data-i18n="faq.q1">Is it really free?</summary><p data-i18n="faq.a1">Yes. No price, no subscription, no hidden paid version. The project is open source and will stay that way.</p></details>
+          <details><summary data-i18n="faq.q2">Are these the real Claude apps?</summary><p data-i18n="faq.a2">Yes. Claude Launcher replaces nothing: it launches the official Claude Desktop app and Claude Code CLI you already have installed, with a different data folder per profile.</p></details>
+          <details><summary data-i18n="faq.q3">Can I keep two accounts open at the same time?</summary><p data-i18n="faq.a3">Yes. Each profile runs in its own instance with its own login. You switch between them like between two apps.</p></details>
+          <details><summary data-i18n="faq.q4">Does this comply with Anthropic's terms?</summary><p data-i18n="faq.a4">The app runs no proxy and intercepts no token. It only launches the official binary with environment variables (<code>CLAUDE_CONFIG_DIR</code>, data folder) specific to each profile. Each account must of course be yours and follow its plan's terms.</p></details>
+          <details><summary data-i18n="faq.q5">Does anything leave my machine?</summary><p data-i18n="faq.a5">No. No account, no telemetry, no server. Even usage is read from files Claude Desktop writes locally.</p></details>
+          <details><summary data-i18n="faq.q6">macOS says the app can't be opened.</summary><p data-i18n="faq.a6">The app is not signed by Apple yet. Right-click the app and choose "Open", once. macOS may also ask for Keychain or Apple Events access: that is to read session state and drive Terminal.</p></details>
+          <details><summary data-i18n="faq.q7">What about Linux?</summary><p data-i18n="faq.a7">The code is designed for it, but no Linux build is published yet. You can build from source with <code>pnpm tauri build</code>.</p></details>
+          <details><summary data-i18n="faq.q8">How can I contribute?</summary><p data-i18n="faq.a8">Issues and pull requests are welcome on <a href="https://github.com/Hoax017/claude-multi-launcher">GitHub</a>.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section class="final" style="padding-top:0">
+      <div class="wrap">
+        <h2 data-i18n="final.title">Stop logging out.<br /><span class="grad">Start switching.</span></h2>
+        <div class="cta-row">
+          <a class="btn btn-primary btn-lg js-dl-primary" href="#download"><svg><use href="#i-download" /></svg><span class="js-dl-primary-label" data-i18n="hero.dl">Download for free</span></a>
+          <a class="btn btn-lg" href="https://github.com/Hoax017/claude-multi-launcher"><svg><use href="#i-github" /></svg><span data-i18n="final.source">Source code</span></a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span><span data-i18n="footer.tag">Claude Launcher · free and open source</span> · <a href="https://github.com/Hoax017/claude-multi-launcher">GitHub</a></span>
+      <span data-i18n="footer.legal">Independent project, not affiliated with Anthropic. Claude is a trademark of Anthropic.</span>
+    </div>
+  </footer>
+
+  <script src="i18n/zh.js"></script>
+  <script src="i18n/hi.js"></script>
+  <script src="i18n/es.js"></script>
+  <script src="i18n/fr.js"></script>
+  <script src="i18n/ar.js"></script>
+  <script src="i18n/bn.js"></script>
+  <script src="i18n/pt.js"></script>
+  <script src="i18n/ru.js"></script>
+  <script src="i18n/ur.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
