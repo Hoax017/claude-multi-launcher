@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { emit } from "@tauri-apps/api/event";
 import { tauriApi } from "../lib/tauriApi";
 import type { Profile } from "../types/profile";
+import { AccountLine } from "./AccountLine";
 import { BrandMark } from "./BrandMark";
 import { LaunchSplitButton } from "./LaunchSplitButton";
 import { UsageBars } from "./UsageBars";
@@ -130,6 +131,7 @@ export function TrayPopup() {
                       <span className="text-sky-400"> · CLI ouvert</span>
                     )}
                   </p>
+                  <AccountLine profile={profile} className="text-[11px]" />
                   <div className="pt-1">
                     <UsageBars usage={profile.usage} compact />
                   </div>

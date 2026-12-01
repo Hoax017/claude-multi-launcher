@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Profile } from "../types/profile";
+import { AccountLine } from "./AccountLine";
 import { BrandMark } from "./BrandMark";
 import { LaunchSplitButton } from "./LaunchSplitButton";
 import { UsageBars } from "./UsageBars";
@@ -86,6 +87,8 @@ export function ProfileCard({
                 </span>
               )}
             </div>
+
+            <AccountLine profile={profile} className="text-xs" />
 
             <UsageBars usage={profile.usage} />
 
