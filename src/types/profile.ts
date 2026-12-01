@@ -1,0 +1,108 @@
+export type ProfileStatus =
+  | { state: "stopped" }
+  | { state: "running"; pid: number };
+
+export interface Profile {
+  id: string;
+  name: string;
+  badgeColor: string;
+  appDataDir: string;
+  claudeConfigDir: string;
+  status: ProfileStatus;
+  cliRunning: boolean;
+  usage: PlanUsage | null;
+  cliRecentDirs: string[];
+  envVars: Record<string, string>;
+  envApplyToDesktop: boolean;
+}
+
+export interface PlanUsage {
+  /** Percent used in the rolling 5-hour window. */
+  fiveHour: number;
+  /** Percent used in the 7-day window. */
+  sevenDay: number;
+  sampledAtMs: number;
+}
+
+export interface SyncSettings {
+  syncClaudeMd: boolean;
+  syncMcpServers: boolean;
+  syncSkillsAndCommands: boolean;
+}
+
+export interface AppSettings {
+  claudeExecutablePath: string | null;
+  launchAtStartup: boolean;
+  masterProfileId: string | null;
+  syncOptions: SyncSettings;
+}
+
+export interface AppPaths {
+  baseDir: string;
+  configFile: string;
+  profilesDir: string;
+  detectedClaudeExecutable: string | null;
+}
+
+export interface CreateProfileInput {
+  name: string;
+  badgeColor?: string;
+}
+
+export interface UpdateProfileInput {
+  id: string;
+  name?: string;
+  badgeColor?: string;
+}
+
+export interface LaunchResult {
+  profileId: string;
+  pid: number;
+  executablePath: string;
+  alreadyRunning: boolean;
+}
+
+export interface ExistingSessionInfo {
+  appDataClaudeDir: string | null;
+  claudeCodeDir: string | null;
+}
+
+export interface ImportSources {
+  appDataClaudeDir: string | null;
+  claudeCodeDir: string | null;
+}
+
+export interface ImportResult {
+  profile: Profile;
+  importedAppData: boolean;
+  importedClaudeConfig: boolean;
+  copiedFiles: number;
+}
+
+export interface SyncReport {
+  masterProfileId: string;
+  targetProfilesSynced: number;
+  claudeMdCopied: number;
+  mcpFilesUpdated: number;
+  skillAndCommandFilesCopied: number;
+}
+
+export type SourceKind = "claudeDesktop" | "claudeCode";
+export type CheckLevel = "ok" | "warning" | "error";
+
+export interface CheckItem {
+  label: string;
+  found: boolean;
+  required: boolean;
+}
+
+export interface SourceInspection {
+  kind: SourceKind;
+  path: string;
+  level: CheckLevel;
+  summary: string;
+  items: CheckItem[];
+  suggestion: string | null;
+  sessionUpdatedAtMs: number | null;
+  inUse: boolean;
+}

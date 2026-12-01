@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+/* Tray popup window is transparent: only the rounded panel is painted. */
+html.tray-popup,
+html.tray-popup body {
+  background: transparent;
+  overflow: hidden;
+}

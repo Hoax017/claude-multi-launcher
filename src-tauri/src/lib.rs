@@ -1,0 +1,410 @@
+pub mod folder_lock;
+pub mod import_check;
+pub mod launcher;
+pub mod process_scan;
+pub mod profiles;
+pub mod sync;
+pub mod tray;
+pub mod tray_popup;
+pub mod usage;
+pub mod window_icon;
+
+use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard};
+
+use tauri::{AppHandle, Emitter, Manager, State, WindowEvent};
+
+use launcher::{detect_claude_executable, LaunchResult, ProcessTracker};
+use profiles::{
+    apply_launch_at_startup, detect_existing_session, AppPaths, AppSettings, CreateProfileInput,
+    ExistingSessionInfo, ImportResult, ImportSources, Profile, ProfileStatus, ProfileStore, UpdateProfileInput,
+};
+use sync::{sync_all_profiles, sync_target_profile_if_configured, SyncReport};
+
+pub struct AppState {
+    pub store: Mutex<ProfileStore>,
+    pub tracker: Mutex<ProcessTracker>,
+}
+
+fn lock_store<'a>(state: &'a State<'_, AppState>) -> Result<MutexGuard<'a, ProfileStore>, String> {
+    state
+        .store
+        .lock()
+        .map_err(|_| "Erreur interne : verrou du magasin de profils corrompu.".to_string())
+}
+
+fn lock_tracker<'a>(
+    state: &'a State<'_, AppState>,
+) -> Result<MutexGuard<'a, ProcessTracker>, String> {
+    state
+        .tracker
+        .lock()
+        .map_err(|_| "Erreur interne : verrou du suivi de processus corrompu.".to_string())
+}
+
+#[tauri::command]
+fn get_app_paths(state: State<'_, AppState>) -> Result<AppPaths, String> {
+    let store = lock_store(&state)?;
+    Ok(store.app_paths())
+}
+
+#[tauri::command]
+fn list_profiles(state: State<'_, AppState>) -> Result<Vec<Profile>, String> {
+    let store = lock_store(&state)?;
+    let mut tracker = lock_tracker(&state)?;
+    let mut profiles = store.list_profiles().to_vec();
+    tracker.apply_statuses(&mut profiles);
+    Ok(profiles)
+}
+
+#[tauri::command]
+fn create_profile(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    input: CreateProfileInput,
+) -> Result<Profile, String> {
+    let created = {
+        let mut store = lock_store(&state)?;
+        store.create_profile(input).map_err(|e| e.to_string())?
+    };
+    let _ = tray::refresh_tray(&app);
+    let _ = app.emit("profiles-status-changed", ());
+    Ok(created)
+}
+
+#[tauri::command]
+fn update_profile(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    input: UpdateProfileInput,
+) -> Result<Profile, String> {
+    let updated = {
+        let mut store = lock_store(&state)?;
+        let mut tracker = lock_tracker(&state)?;
+        let mut profile = store.update_profile(input).map_err(|e| e.to_string())?;
+        profile.status = tracker.status(&profile.id);
+        profile
+    };
+    let _ = tray::refresh_tray(&app);
+    let _ = app.emit("profiles-status-changed", ());
+    Ok(updated)
+}
+
+#[tauri::command]
+fn delete_profile(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    delete_files: bool,
+) -> Result<(), String> {
+    {
+        let mut store = lock_store(&state)?;
+        let mut tracker = lock_tracker(&state)?;
+        if matches!(tracker.status(&id), ProfileStatus::Running { .. }) {
+            return Err(
+                "Impossible de supprimer un profil actif. ArrÃªtez d'abord l'instance en cours."
+                    .to_string(),
+            );
+        }
+        store
+            .delete_profile(&id, delete_files)
+            .map_err(|e| e.to_string())?;
+    }
+    let _ = tray::refresh_tray(&app);
+    let _ = app.emit("profiles-status-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, String> {
+    let store = lock_store(&state)?;
+    Ok(store.settings().clone())
+}
+
+#[tauri::command]
+fn update_settings(
+    state: State<'_, AppState>,
+    settings: AppSettings,
+) -> Result<AppSettings, String> {
+    let mut store = lock_store(&state)?;
+    let prev_startup = store.settings().launch_at_startup;
+    let updated = store.update_settings(settings).map_err(|e| e.to_string())?;
+    if updated.launch_at_startup != prev_startup {
+        apply_launch_at_startup(updated.launch_at_startup)?;
+    }
+    Ok(updated)
+}
+
+#[tauri::command]
+fn detect_existing_session_info() -> ExistingSessionInfo {
+    detect_existing_session()
+}
+
+#[tauri::command]
+fn inspect_import_source(path: PathBuf, kind: import_check::SourceKind) -> import_check::SourceInspection {
+    import_check::inspect_source(&path, kind)
+}
+
+#[tauri::command]
+async fn close_claude_using_folder(path: PathBuf) -> Result<usize, String> {
+    tauri::async_runtime::spawn_blocking(move || folder_lock::close_claude_using_folder(&path))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+fn show_main_window(app: AppHandle) {
+    tray_popup::hide_popup(&app, false);
+    tray::show_main_window(&app);
+}
+
+#[tauri::command]
+fn hide_tray_popup(app: AppHandle) {
+    tray_popup::hide_popup(&app, false);
+}
+
+#[tauri::command]
+fn resize_tray_popup(app: AppHandle, height: f64) -> Result<(), String> {
+    tray_popup::resize_popup(&app, height)
+}
+
+#[tauri::command]
+fn quit_app(app: AppHandle) {
+    app.exit(0);
+}
+
+#[tauri::command]
+fn import_existing_account(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    input: CreateProfileInput,
+    sources: Option<ImportSources>,
+) -> Result<ImportResult, String> {
+    let imported = {
+        let mut store = lock_store(&state)?;
+        store
+            .import_existing_account(input, sources)
+            .map_err(|e| e.to_string())?
+    };
+    let _ = tray::refresh_tray(&app);
+    let _ = app.emit("profiles-status-changed", ());
+    Ok(imported)
+}
+
+#[tauri::command]
+fn detect_claude_path() -> Option<PathBuf> {
+    detect_claude_executable()
+}
+
+#[tauri::command]
+fn launch_profile(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    profile_id: String,
+) -> Result<LaunchResult, String> {
+    let result = {
+        let store = lock_store(&state)?;
+        let mut tracker = lock_tracker(&state)?;
+        sync_target_profile_if_configured(&store, &profile_id).map_err(|e| e.to_string())?;
+        tracker
+            .launch_profile(&store, &profile_id)
+            .map_err(|e| e.to_string())?
+    };
+    let _ = tray::refresh_tray(&app);
+    let _ = app.emit("profiles-status-changed", ());
+    Ok(result)
+}
+
+#[tauri::command]
+fn stop_profile(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    profile_id: String,
+) -> Result<ProfileStatus, String> {
+    let status = {
+        let mut tracker = lock_tracker(&state)?;
+        tracker.stop_profile(&profile_id).map_err(|e| e.to_string())?
+    };
+    let _ = tray::refresh_tray(&app);
+    let _ = app.emit("profiles-status-changed", ());
+    Ok(status)
+}
+
+#[tauri::command]
+fn focus_profile(state: State<'_, AppState>, profile_id: String) -> Result<bool, String> {
+    let mut tracker = lock_tracker(&state)?;
+    tracker
+        .focus_profile(&profile_id)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn launch_profile_cli(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    profile_id: String,
+    cwd: Option<PathBuf>,
+) -> Result<(), String> {
+    {
+        let mut store = lock_store(&state)?;
+        let profile = store
+            .get_profile(&profile_id)
+            .ok_or_else(|| format!("Profil introuvable : {profile_id}"))?;
+        launcher::launch_cli(profile, cwd.as_deref())?;
+        if let Some(dir) = cwd.as_deref() {
+            store
+                .record_cli_dir(&profile_id, dir)
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    let _ = app.emit("profiles-status-changed", ());
+    Ok(())
+}
+
+#[tauri::command]
+fn update_profile_env(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    profile_id: String,
+    env_vars: std::collections::BTreeMap<String, String>,
+    apply_to_desktop: bool,
+) -> Result<Profile, String> {
+    let updated = lock_store(&state)?
+        .set_profile_env(&profile_id, env_vars, apply_to_desktop)
+        .map_err(|e| e.to_string())?;
+    let _ = app.emit("profiles-status-changed", ());
+    Ok(updated)
+}
+
+#[tauri::command]
+fn get_profile_status(
+    state: State<'_, AppState>,
+    profile_id: String,
+) -> Result<ProfileStatus, String> {
+    let store = lock_store(&state)?;
+    if store.get_profile(&profile_id).is_none() {
+        return Err(format!("Profil introuvable : {profile_id}"));
+    }
+    let mut tracker = lock_tracker(&state)?;
+    Ok(tracker.status(&profile_id))
+}
+
+#[tauri::command]
+fn switch_to_next_profile(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<LaunchResult, String> {
+    let result = {
+        let store = lock_store(&state)?;
+        let mut tracker = lock_tracker(&state)?;
+        let mut profiles = store.list_profiles().to_vec();
+        tracker.apply_statuses(&mut profiles);
+        let last_active = tracker.last_active_profile_id().map(str::to_string);
+        let next_id = tray::pick_next_profile_id(&profiles, last_active.as_deref())
+            .ok_or_else(|| "Aucun profil configurÃ© Ã  lancer.".to_string())?;
+        sync_target_profile_if_configured(&store, &next_id).map_err(|e| e.to_string())?;
+        tracker
+            .launch_profile(&store, &next_id)
+            .map_err(|e| e.to_string())?
+    };
+    let _ = tray::refresh_tray(&app);
+    let _ = app.emit("profiles-status-changed", ());
+    Ok(result)
+}
+
+#[tauri::command]
+fn sync_profiles_config(state: State<'_, AppState>) -> Result<SyncReport, String> {
+    let store = lock_store(&state)?;
+    sync_all_profiles(&store).map_err(|e| e.to_string())
+}
+
+/// Marks each running Claude Desktop profile with its badge color and name:
+/// window, taskbar and tray icons, window title, tray tooltip
+/// (Windows only, see `window_icon`).
+#[cfg(windows)]
+fn start_window_icon_loop(app: AppHandle) {
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(3));
+        let profiles = {
+            let state = app.state::<AppState>();
+            let Ok(store) = state.store.lock() else { continue };
+            store.list_profiles().to_vec()
+        };
+        let scan = process_scan::ProcessScan::take();
+        for profile in &profiles {
+            if let Some(pid) = scan.desktop_pid(&launcher::desktop_user_data_dir(profile)) {
+                window_icon::apply_to_process(pid, &profile.id, &profile.badge_color, &profile.name);
+            }
+        }
+        window_icon::prune_closed_windows();
+    });
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let store = ProfileStore::load_default().expect("Impossible d'initialiser profiles.json");
+
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .manage(AppState {
+            store: Mutex::new(store),
+            tracker: Mutex::new(ProcessTracker::new()),
+        })
+        .setup(|app| {
+            tray::setup_tray(app.handle())?;
+            tray_popup::ensure_popup(app.handle())?;
+            #[cfg(windows)]
+            start_window_icon_loop(app.handle().clone());
+            Ok(())
+        })
+        .on_window_event(|window, event| match event {
+            WindowEvent::CloseRequested { api, .. } => {
+                if window.label() == "main" || window.label() == tray_popup::POPUP_LABEL {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+            WindowEvent::Focused(false) if window.label() == tray_popup::POPUP_LABEL => {
+                tray_popup::hide_popup(window.app_handle(), true);
+            }
+            _ => {}
+        })
+        .invoke_handler(tauri::generate_handler![
+            get_app_paths,
+            list_profiles,
+            create_profile,
+            update_profile,
+            delete_profile,
+            get_settings,
+            update_settings,
+            detect_claude_path,
+            detect_existing_session_info,
+            import_existing_account,
+            inspect_import_source,
+            close_claude_using_folder,
+            show_main_window,
+            hide_tray_popup,
+            resize_tray_popup,
+            quit_app,
+            launch_profile,
+            stop_profile,
+            focus_profile,
+            launch_profile_cli,
+            update_profile_env,
+            get_profile_status,
+            switch_to_next_profile,
+            sync_profiles_config,
+        ])
+        .build(tauri::generate_context!())
+        .expect("Erreur lors du dÃ©marrage de Claude Multi-Account Launcher")
+        .run(|_app, _event| {
+            if let tauri::RunEvent::Exit = _event {
+                window_icon::restore_all();
+            }
+            // macOS: a click on the Dock icon reopens the hidden main window.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = _event {
+                tray::show_main_window(_app);
+            }
+        });
+}

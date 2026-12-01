@@ -1,0 +1,40 @@
+[package]
+name = "claude-multi-launcher"
+version = "0.1.0"
+description = "Open-source multi-account launcher for Claude Desktop and Claude Code"
+authors = ["Claude-Switcher Contributors"]
+edition = "2021"
+
+[lib]
+name = "claude_multi_launcher_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "macos-private-api"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+dirs = "6"
+thiserror = "2"
+tauri-plugin-dialog = "2"
+sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "libc", "NSRunningApplication"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_UI_Shell",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_System_RestartManager",
+    "Win32_System_Diagnostics_ToolHelp",
+] }

@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Build outputs
+dist/
+dist-ssr/
+src-tauri/target/
+
+# Rust
+*.rs.bk
+
+# Local experiments
+poc/
+
+# Logs and local env
+*.log
+npm-debug.log*
+pnpm-debug.log*
+.env
+.env.*
+
+# Claude Code local settings
+.claude/
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.local
