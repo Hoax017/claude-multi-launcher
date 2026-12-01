@@ -9,6 +9,7 @@ pub mod sync;
 pub mod tray;
 pub mod tray_popup;
 pub mod usage;
+pub mod profile_bundle;
 pub mod window_icon;
 
 use std::path::PathBuf;
@@ -67,7 +68,11 @@ fn create_profile(
 ) -> Result<Profile, String> {
     let created = {
         let mut store = lock_store(&state)?;
-        store.create_profile(input).map_err(|e| e.to_string())?
+        let created = store.create_profile(input).map_err(|e| e.to_string())?;
+        if let Some(job) = launcher::profile_bundle_job(&store, &created) {
+            std::thread::spawn(job);
+        }
+        created
     };
     let _ = tray::refresh_tray(&app);
     let _ = app.emit("profiles-status-changed", ());
@@ -85,6 +90,7 @@ fn update_profile(
         let mut tracker = lock_tracker(&state)?;
         let mut profile = store.update_profile(input).map_err(|e| e.to_string())?;
         profile.status = tracker.status(&profile.id);
+        profile_bundle::refresh_icon(store.base_dir(), &profile.id, &profile.badge_color);
         profile
     };
     let _ = tray::refresh_tray(&app);
@@ -111,6 +117,8 @@ fn delete_profile(
         store
             .delete_profile(&id, delete_files)
             .map_err(|e| e.to_string())?;
+        // The clone is a cache: removed even when the profile files are kept.
+        profile_bundle::remove(store.base_dir(), &id);
     }
     let _ = tray::refresh_tray(&app);
     let _ = app.emit("profiles-status-changed", ());

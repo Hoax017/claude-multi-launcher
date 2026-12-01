@@ -233,6 +233,22 @@ impl ProcessTracker {
 
         ensure_profile_dirs(profile).map_err(LauncherError::DirectorySetup)?;
 
+        // Per-profile clone with the profile icon (Dock, app switcher); the
+        // original bundle when the volume cannot clone.
+        let clone = crate::profile_bundle::prepare(
+            store.base_dir(),
+            &profile.id,
+            &profile.badge_color,
+            bundle,
+        );
+        let executable_in_clone = clone.as_ref().and_then(|c| {
+            executable.strip_prefix(bundle).ok().map(|rel| c.join(rel))
+        });
+        let (bundle, executable) = match (clone.as_deref(), executable_in_clone.as_deref()) {
+            (Some(c), Some(e)) => (c, e),
+            _ => (bundle, executable),
+        };
+
         let mut cmd = Command::new("/usr/bin/open");
         cmd.arg("-n")
             .arg("-a")
@@ -393,6 +409,27 @@ impl ProcessTracker {
 
         entry.terminate()?;
         Ok(ProfileStatus::Stopped)
+    }
+}
+
+/// macOS: builds the profile's Claude.app clone and icon ahead of its first
+/// launch (see `profile_bundle`). Returns what to run in a background thread,
+/// so the caller does not hold the store lock while cloning. No-op elsewhere.
+pub fn profile_bundle_job(store: &ProfileStore, profile: &Profile) -> Option<impl FnOnce() + Send> {
+    #[cfg(target_os = "macos")]
+    {
+        let exe = ProcessTracker::resolve_executable(store.settings()).ok()?;
+        let bundle = macos::app_bundle_of(&exe)?;
+        let base = store.base_dir().to_path_buf();
+        let (id, color) = (profile.id.clone(), profile.badge_color.clone());
+        Some(move || {
+            crate::profile_bundle::prepare(&base, &id, &color, &bundle);
+        })
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = (store, profile);
+        None::<fn()>
     }
 }
 
