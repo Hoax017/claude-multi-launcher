@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { isMac } from "../lib/platform";
+import { LANGUAGES, normalizeLanguage, setLanguage, useT } from "../i18n";
 import type { AppPaths, AppSettings, Profile } from "../types/profile";
 
 export interface SettingsModalProps {
@@ -23,6 +24,8 @@ export function SettingsModal({
   onSave,
   onDetectClaude,
 }: SettingsModalProps) {
+  const t = useT();
+  const [language, setLanguageChoice] = useState("en");
   const [executablePath, setExecutablePath] = useState("");
   const [launchAtStartup, setLaunchAtStartup] = useState(false);
   const [masterProfileId, setMasterProfileId] = useState<string>("");
@@ -34,6 +37,7 @@ export function SettingsModal({
   useEffect(() => {
     if (!open) return;
     setExecutablePath(settings.claudeExecutablePath ?? "");
+    setLanguageChoice(normalizeLanguage(settings.language));
     setLaunchAtStartup(settings.launchAtStartup);
     setMasterProfileId(settings.masterProfileId ?? "");
     setSyncClaudeMd(settings.syncOptions.syncClaudeMd);
@@ -44,16 +48,21 @@ export function SettingsModal({
 
   if (!open) return null;
 
+  const handleClose = () => {
+    setLanguage(settings.language);
+    onClose();
+  };
+
   const handleAutoDetect = async () => {
     const found = await onDetectClaude();
     if (found) {
       setExecutablePath(found);
-      setDetectHint(`Exécutable détecté : ${found}`);
+      setDetectHint(t("settings.detected", { path: found }));
     } else {
       setDetectHint(
         isMac
-          ? "Claude.app non détecté automatiquement. Saisissez le chemin complet (ex. /Applications/Claude.app)."
-          : "Aucun binaire claude.exe détecté automatiquement. Saisissez le chemin complet."
+          ? t("settings.notDetectedMac")
+          : t("settings.notDetectedWin")
       );
     }
   };
@@ -70,6 +79,7 @@ export function SettingsModal({
         syncMcpServers,
         syncSkillsAndCommands,
       },
+      language,
     });
   };
 
@@ -78,24 +88,49 @@ export function SettingsModal({
       <div className="w-full max-w-lg rounded-2xl border border-neutral-800 bg-neutral-900 p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-4 border-b border-neutral-800">
           <h2 className="text-base font-semibold text-neutral-100">
-            Paramètres généraux
+            {t("settings.title")}
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleClose}
             className="rounded-lg px-2 py-1 text-xs text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200 cursor-pointer"
           >
-            Fermer
+            {t("common.close")}
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-5">
           <div className="space-y-2">
             <label
+              htmlFor="ui-language"
+              className="block text-xs font-medium text-neutral-300"
+            >
+              {t("settings.language")}
+            </label>
+            <select
+              id="ui-language"
+              value={language}
+              onChange={(e) => {
+                // Live preview; saved with the form, reverted on cancel.
+                setLanguageChoice(e.target.value);
+                setLanguage(e.target.value);
+              }}
+              className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-neutral-100 focus:border-[#D97757] focus:outline-none cursor-pointer"
+            >
+              {LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-2">
+            <label
               htmlFor="claude-exe-path"
               className="block text-xs font-medium text-neutral-300"
             >
-              Chemin de l'exécutable Claude (laisser vide pour détection auto)
+              {t("settings.exePath")}
             </label>
             <div className="flex gap-2">
               <input
@@ -117,7 +152,7 @@ export function SettingsModal({
                 onClick={handleAutoDetect}
                 className="rounded-lg border border-neutral-700 px-3 py-2 text-xs font-medium text-neutral-200 hover:bg-neutral-800 shrink-0 cursor-pointer"
               >
-                Détecter
+                {t("settings.detect")}
               </button>
             </div>
             {detectHint && (
@@ -129,14 +164,10 @@ export function SettingsModal({
             <label className="flex items-center justify-between gap-3 cursor-pointer">
               <div>
                 <span className="block text-xs font-medium text-neutral-200">
-                  {isMac
-                    ? "Lancer à l'ouverture de session macOS"
-                    : "Lancer au démarrage de Windows"}
+                  {isMac ? t("settings.startupMac") : t("settings.startupWin")}
                 </span>
                 <span className="block text-[11px] text-neutral-400">
-                  {isMac
-                    ? "Démarre le lanceur dans la barre des menus à l'ouverture de session"
-                    : "Démarre le lanceur dans le System Tray à l'ouverture de session"}
+                  {isMac ? t("settings.startupHintMac") : t("settings.startupHintWin")}
                 </span>
               </div>
               <input
@@ -151,11 +182,10 @@ export function SettingsModal({
           <div className="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4 space-y-3">
             <div>
               <h3 className="text-xs font-semibold text-neutral-200">
-                Partage de configuration entre profils
+                {t("settings.syncTitle")}
               </h3>
               <p className="text-[11px] text-neutral-400">
-                Synchronise uniquement les éléments non sensibles depuis un
-                profil maître sans jamais partager les jetons OAuth ou cookies.
+                {t("settings.syncBody")}
               </p>
             </div>
 
@@ -164,7 +194,7 @@ export function SettingsModal({
                 htmlFor="master-profile"
                 className="block text-xs font-medium text-neutral-300"
               >
-                Profil maître
+                {t("settings.masterProfile")}
               </label>
               <select
                 id="master-profile"
@@ -172,7 +202,7 @@ export function SettingsModal({
                 onChange={(e) => setMasterProfileId(e.target.value)}
                 className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-neutral-100 focus:border-[#D97757] focus:outline-none"
               >
-                <option value="">Aucun (profils indépendants)</option>
+                <option value="">{t("settings.masterNone")}</option>
                 {profiles.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} ({p.id})
@@ -189,7 +219,7 @@ export function SettingsModal({
                   onChange={(e) => setSyncClaudeMd(e.target.checked)}
                   className="accent-[#D97757]"
                 />
-                Synchroniser CLAUDE.md
+                {t("settings.syncClaudeMd")}
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -198,7 +228,7 @@ export function SettingsModal({
                   onChange={(e) => setSyncMcpServers(e.target.checked)}
                   className="accent-[#D97757]"
                 />
-                Synchroniser les serveurs MCP (section mcpServers uniquement)
+                {t("settings.syncMcp")}
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -207,7 +237,7 @@ export function SettingsModal({
                   onChange={(e) => setSyncSkillsAndCommands(e.target.checked)}
                   className="accent-[#D97757]"
                 />
-                Synchroniser les dossiers skills/ et commands/
+                {t("settings.syncSkills")}
               </label>
             </div>
           </div>
@@ -215,10 +245,10 @@ export function SettingsModal({
           {appPaths && (
             <div className="rounded-xl border border-neutral-800/80 bg-neutral-950/40 p-3 text-[11px] text-neutral-400 space-y-1 font-mono">
               <p className="truncate" title={appPaths.configFile}>
-                Config : {appPaths.configFile}
+                {t("settings.configPath", { path: appPaths.configFile })}
               </p>
               <p className="truncate" title={appPaths.profilesDir}>
-                Profils : {appPaths.profilesDir}
+                {t("settings.profilesPath", { path: appPaths.profilesDir })}
               </p>
             </div>
           )}
@@ -226,17 +256,17 @@ export function SettingsModal({
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="rounded-lg px-3.5 py-2 text-xs font-medium text-neutral-300 hover:bg-neutral-800 cursor-pointer"
             >
-              Annuler
+              {t("common.cancel")}
             </button>
             <button
               type="submit"
               disabled={busy}
               className="rounded-lg bg-[#D97757] px-4 py-2 text-xs font-semibold text-white hover:bg-[#c56748] disabled:opacity-50 cursor-pointer"
             >
-              {busy ? "Enregistrement..." : "Enregistrer"}
+              {busy ? t("common.saving") : t("common.save")}
             </button>
           </div>
         </form>

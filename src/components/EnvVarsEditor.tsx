@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
 import {
   ENV_CATALOG,
-  ENV_CATEGORY_LABELS,
+  ENV_CATEGORIES,
   type EnvVarCategory,
   type EnvVarSpec,
 } from "../lib/envCatalog";
+import { getLanguage, useT } from "../i18n";
 
 export interface EnvVarsEditorProps {
   value: Record<string, string>;
@@ -18,14 +19,6 @@ type Tab = EnvVarCategory | "set";
 const CATALOG_NAMES = new Set(ENV_CATALOG.map((v) => v.name));
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const PAGE = 30;
-
-const TYPE_HINT: Record<EnvVarSpec["type"], string> = {
-  boolean: "interrupteur",
-  number: "nombre",
-  enum: "choix",
-  string: "texte",
-  secret: "secret",
-};
 
 const CATEGORY_COUNTS = ENV_CATALOG.reduce<Record<string, number>>((acc, v) => {
   acc[v.category] = (acc[v.category] ?? 0) + 1;
@@ -57,7 +50,7 @@ function Switch({
     >
       <span
         className={`absolute top-1 h-4 w-4 rounded-full bg-white shadow transition-all ${
-          checked ? "left-6" : "left-1"
+          checked ? "start-6" : "start-1"
         }`}
       />
     </button>
@@ -73,15 +66,16 @@ function Control({
   value: string | undefined;
   set: (v: string | undefined) => void;
 }) {
+  const t = useT();
   const fromInput = (v: string) => set(v === "" ? undefined : v);
-  const placeholder = spec.default ? `Défaut : ${spec.default}` : "Non défini";
+  const placeholder = spec.default ? t("env.default", { value: spec.default }) : t("env.unset");
 
   switch (spec.type) {
     case "boolean":
       return (
         <div className="flex w-44 items-center justify-end gap-2">
           <span className="text-[11px] text-neutral-500">
-            {value !== undefined ? "Activé" : "Désactivé"}
+            {value !== undefined ? t("env.on") : t("env.off")}
           </span>
           <Switch
             label={spec.name}
@@ -125,7 +119,7 @@ function Control({
           type="password"
           autoComplete="off"
           value={value ?? ""}
-          placeholder="Non défini"
+          placeholder={t("env.unset")}
           onChange={(e) => fromInput(e.target.value)}
           className={fieldCls}
         />
@@ -152,6 +146,7 @@ function VarRow({
   value: string | undefined;
   set: (v: string | undefined) => void;
 }) {
+  const t = useT();
   const isSet = value !== undefined;
   return (
     <li
@@ -163,15 +158,15 @@ function VarRow({
         <p className="text-[13px] leading-snug text-neutral-100">{spec.description}</p>
         <p className="flex flex-wrap items-center gap-x-2 text-[11px] text-neutral-500">
           <code className="font-mono text-neutral-400">{spec.name}</code>
-          <span>· {TYPE_HINT[spec.type]}</span>
+          <span>· {t(`env.type.${spec.type}`)}</span>
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         <Control spec={spec} value={value} set={set} />
         <button
           type="button"
-          title="Réinitialiser"
-          aria-label={`Réinitialiser ${spec.name}`}
+          title={t("env.reset")}
+          aria-label={t("env.resetVar", { name: spec.name })}
           onClick={() => set(undefined)}
           className={`h-7 w-7 rounded-md text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200 cursor-pointer ${
             isSet && spec.type !== "boolean" ? "" : "invisible"
@@ -191,6 +186,7 @@ export function EnvVarsEditor({
   applyToDesktop,
   onApplyToDesktopChange,
 }: EnvVarsEditorProps) {
+  const t = useT();
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<Tab>("set");
   const [limit, setLimit] = useState(PAGE);
@@ -239,10 +235,10 @@ export function EnvVarsEditor({
   };
 
   const tabs: { id: Tab; label: string; count: number }[] = [
-    { id: "set", label: "Définies", count: definedCount },
-    ...(Object.keys(ENV_CATEGORY_LABELS) as EnvVarCategory[]).map((c) => ({
+    { id: "set", label: t("env.tabSet"), count: definedCount },
+    ...ENV_CATEGORIES.map((c) => ({
       id: c,
-      label: ENV_CATEGORY_LABELS[c],
+      label: t(`env.cat.${c}`),
       count: CATEGORY_COUNTS[c] ?? 0,
     })),
   ];
@@ -252,27 +248,27 @@ export function EnvVarsEditor({
       <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 select-none">
         <span>
           <span className="block text-sm font-medium text-neutral-200">
-            Avancé : variables d'environnement
+            {t("env.title")}
           </span>
           <span className="block text-[11px] text-neutral-500">
             {definedCount > 0
-              ? `${definedCount} variable${definedCount > 1 ? "s" : ""} définie${definedCount > 1 ? "s" : ""} pour ce profil`
-              : "Réglages Claude Code propres à ce profil"}
+              ? t("env.count", { count: definedCount })
+              : t("env.subtitle")}
           </span>
         </span>
-        <span className="text-lg text-neutral-500 transition group-open:rotate-90">›</span>
+        <span className="text-lg text-neutral-500 transition group-open:rotate-90 rtl:-scale-x-100 rtl:group-open:-rotate-90">›</span>
       </summary>
 
       <div className="space-y-4 border-t border-neutral-800 px-4 py-4">
         <div className="flex items-center justify-between gap-4 rounded-xl bg-neutral-900 px-3.5 py-3">
           <div>
-            <p className="text-[13px] text-neutral-100">Appliquer aussi à l'app Desktop</p>
+            <p className="text-[13px] text-neutral-100">{t("env.applyDesktop")}</p>
             <p className="text-[11px] text-neutral-500">
-              Par défaut, ces variables ne servent qu'au CLI. Effet au prochain lancement.
+              {t("env.applyDesktopHint")}
             </p>
           </div>
           <Switch
-            label="Appliquer aussi à l'app Desktop"
+            label={t("env.applyDesktop")}
             checked={applyToDesktop}
             onChange={onApplyToDesktopChange}
           />
@@ -285,7 +281,7 @@ export function EnvVarsEditor({
             setQuery(e.target.value);
             setLimit(PAGE);
           }}
-          placeholder="Rechercher une variable (ex. telemetry, proxy, model)"
+          placeholder={t("env.search")}
           className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-500 focus:border-[#D97757] focus:outline-none"
         />
 
@@ -311,9 +307,13 @@ export function EnvVarsEditor({
           </div>
         )}
 
+        {getLanguage() !== "en" && (
+          <p className="text-[11px] text-neutral-500">{t("env.descriptionsNote")}</p>
+        )}
+
         {hasSecret && (
           <p className="rounded-lg border border-amber-700/50 bg-amber-950/30 px-3 py-2 text-xs text-amber-300">
-            Les clés et jetons sont enregistrés en clair dans profiles.json sur ce poste.
+            {t("env.secretWarning")}
           </p>
         )}
 
@@ -321,8 +321,8 @@ export function EnvVarsEditor({
           {shown.length === 0 && (
             <li className="rounded-xl border border-dashed border-neutral-800 px-4 py-6 text-center text-xs text-neutral-500">
               {tab === "set" && !q
-                ? "Aucune variable définie. Choisis une catégorie ou fais une recherche."
-                : "Aucune variable ne correspond."}
+                ? t("env.noneSet")
+                : t("env.noMatch")}
             </li>
           )}
           {shown.map((spec) => (
@@ -340,15 +340,15 @@ export function EnvVarsEditor({
                 onClick={() => setLimit((l) => l + PAGE)}
                 className="rounded-lg px-3 py-1.5 text-xs text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200 cursor-pointer"
               >
-                Afficher plus ({filtered.length - shown.length} restantes)
+                {t("env.showMore", { count: filtered.length - shown.length })}
               </button>
             </li>
           )}
         </ul>
 
         <div className="space-y-2 rounded-xl border border-neutral-800 px-3.5 py-3">
-          <p className="text-[13px] text-neutral-200">Variable personnalisée</p>
-          <p className="text-[11px] text-neutral-500">Pour une variable absente de la liste.</p>
+          <p className="text-[13px] text-neutral-200">{t("env.customTitle")}</p>
+          <p className="text-[11px] text-neutral-500">{t("env.customHint")}</p>
           {customVars.map((name) => (
             <div key={name} className="flex items-center gap-2">
               <code className="w-52 truncate font-mono text-xs text-[#f0a488]">{name}</code>
@@ -361,7 +361,7 @@ export function EnvVarsEditor({
                 type="button"
                 onClick={() => setVar(name, undefined)}
                 className="h-7 w-7 rounded-md text-neutral-500 hover:bg-neutral-800 hover:text-red-300 cursor-pointer"
-                title="Supprimer"
+                title={t("common.remove")}
               >
                 ×
               </button>
@@ -371,13 +371,13 @@ export function EnvVarsEditor({
             <input
               value={customName}
               onChange={(e) => setCustomName(e.target.value)}
-              placeholder="NOM_DE_LA_VARIABLE"
+              placeholder={t("env.namePlaceholder")}
               className={`${fieldCls} w-52 font-mono`}
             />
             <input
               value={customValue}
               onChange={(e) => setCustomValue(e.target.value)}
-              placeholder="Valeur"
+              placeholder={t("env.valuePlaceholder")}
               className={`${fieldCls} flex-1`}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
@@ -392,7 +392,7 @@ export function EnvVarsEditor({
               disabled={!NAME_RE.test(customName.trim()) || !customValue}
               className="rounded-lg bg-neutral-800 px-3 py-1.5 text-xs text-neutral-200 hover:bg-neutral-700 disabled:opacity-40 cursor-pointer"
             >
-              Ajouter
+              {t("common.add")}
             </button>
           </div>
         </div>

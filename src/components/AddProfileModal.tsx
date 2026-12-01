@@ -10,6 +10,7 @@ import type {
 import { BrandMark } from "./BrandMark";
 import { ImportSourceField } from "./ImportSourceField";
 import { EnvVarsEditor } from "./EnvVarsEditor";
+import { t as translate, useT, type MessageKey } from "../i18n";
 
 export type ProfileModalMode = "create" | "edit" | "import";
 
@@ -40,6 +41,7 @@ export function AddProfileModal({
   onClose,
   onSubmit,
 }: AddProfileModalProps) {
+  const t = useT();
   const [name, setName] = useState("");
   const [badgeColor, setBadgeColor] = useState(DEFAULT_BRAND_COLOR);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -64,7 +66,7 @@ export function AddProfileModal({
       setName(initialProfile.name);
       setBadgeColor(initialProfile.badgeColor);
     } else if (mode === "import") {
-      setName("Compte principal");
+      setName(translate("profile.defaultImportName"));
       setBadgeColor(DEFAULT_BRAND_COLOR);
       setAppDataSource(existingSession?.appDataClaudeDir ?? "");
       setClaudeCodeSource("");
@@ -78,17 +80,17 @@ export function AddProfileModal({
 
   const title =
     mode === "edit"
-      ? "Modifier le profil"
+      ? t("profile.editTitle")
       : mode === "import"
-      ? "Importer un compte existant"
-      : "Nouveau profil isolé";
+      ? t("profile.importTitle")
+      : t("profile.createTitle");
 
   const submitLabel =
     mode === "edit"
-      ? "Enregistrer"
+      ? t("common.save")
       : mode === "import"
-      ? "Importer et créer"
-      : "Créer le profil";
+      ? t("profile.submitImport")
+      : t("profile.submitCreate");
 
   const hasImportSource = Boolean(
     appDataSource.trim() || claudeCodeSource.trim()
@@ -102,22 +104,20 @@ export function AddProfileModal({
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) {
-      setLocalError("Veuillez saisir un nom de profil.");
+      setLocalError(t("profile.errName"));
       return;
     }
     if (!/^#[0-9a-fA-F]{6}$/.test(badgeColor.trim())) {
-      setLocalError("Couleur invalide (format attendu : #RRGGBB).");
+      setLocalError(t("profile.errColor"));
       return;
     }
 
     if (mode === "import" && !hasImportSource) {
-      setLocalError("Choisissez au moins un dossier source à importer.");
+      setLocalError(t("profile.errNoSource"));
       return;
     }
     if (mode === "import" && hasBlockingError) {
-      setLocalError(
-        "Un dossier source n'a pas la bonne structure. Corrigez-le ou videz le champ."
-      );
+      setLocalError(t("profile.errBadSource"));
       return;
     }
 
@@ -149,7 +149,7 @@ export function AddProfileModal({
             onClick={onClose}
             className="rounded-lg px-2 py-1 text-xs text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200 cursor-pointer"
           >
-            Fermer
+            {t("common.close")}
           </button>
         </div>
 
@@ -158,7 +158,7 @@ export function AddProfileModal({
             <BrandMark
               color={badgeColor}
               size={60}
-              label={name || "Aperçu du profil"}
+              label={name || t("profile.preview")}
               className="shrink-0 shadow-md"
             />
             <div className="flex-1 space-y-1.5">
@@ -166,7 +166,7 @@ export function AddProfileModal({
                 htmlFor="profile-name"
                 className="block text-xs font-medium text-neutral-300"
               >
-                Nom du profil
+                {t("profile.name")}
               </label>
               <input
                 id="profile-name"
@@ -174,7 +174,7 @@ export function AddProfileModal({
                 autoFocus
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Ex. Pro 1, Travail, Perso"
+                placeholder={t("profile.namePlaceholder")}
                 className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm text-neutral-100 placeholder:text-neutral-500 focus:border-[#D97757] focus:outline-none"
               />
             </div>
@@ -182,7 +182,7 @@ export function AddProfileModal({
 
           <div className="space-y-2">
             <span className="block text-xs font-medium text-neutral-300">
-              Couleur d'identification
+              {t("profile.color")}
             </span>
             <div className="flex flex-wrap items-center gap-2">
               {BRAND_PRESETS.map((preset) => {
@@ -193,7 +193,7 @@ export function AddProfileModal({
                     key={preset.id}
                     type="button"
                     onClick={() => setBadgeColor(preset.bg)}
-                    title={preset.label}
+                    title={t(`color.${preset.id}` as MessageKey)}
                     className={`rounded-xl p-1 transition cursor-pointer ${
                       selected
                         ? "ring-2 ring-white ring-offset-2 ring-offset-neutral-900"
@@ -203,13 +203,13 @@ export function AddProfileModal({
                     <BrandMark
                       color={preset.bg}
                       size={32}
-                      label={preset.label}
+                      label={t(`color.${preset.id}` as MessageKey)}
                     />
                   </button>
                 );
               })}
 
-              <label className="ml-auto flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 text-xs text-neutral-300 cursor-pointer">
+              <label className="ms-auto flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 text-xs text-neutral-300 cursor-pointer">
                 <input
                   type="color"
                   value={
@@ -228,16 +228,16 @@ export function AddProfileModal({
           {mode === "import" && (
             <div className="rounded-xl border border-neutral-800 bg-neutral-950/70 p-3.5 space-y-3 text-xs">
               <p className="font-medium text-neutral-200">
-                Dossiers sources à importer
+                {t("profile.sourcesTitle")}
               </p>
               <ImportSourceField
                 id="import-appdata"
                 kind="claudeDesktop"
-                label="Claude Desktop (dossier de données)"
+                label={t("profile.desktopLabel")}
                 hint={
                   isMac
-                    ? "Le dossier qui contient Local State, Local Storage et Network/Cookies. Ex. ~/Library/Application Support/Claude."
-                    : "Le dossier qui contient Local State, Local Storage et Network\\Cookies. Ex. %LOCALAPPDATA%\\Claude-Data\\claude_xxx ou ton dossier perso."
+                    ? t("profile.desktopHintMac")
+                    : t("profile.desktopHintWin")
                 }
                 value={appDataSource}
                 onChange={setAppDataSource}
@@ -246,8 +246,8 @@ export function AddProfileModal({
               <ImportSourceField
                 id="import-claude-code"
                 kind="claudeCode"
-                label="Claude Code en terminal (optionnel)"
-                hint="Seulement si tu utilises la CLI claude avec ce compte. Claude Code dans l'app Desktop utilise déjà le dossier ci-dessus. Laisse vide sinon."
+                label={t("profile.codeLabel")}
+                hint={t("profile.codeHint")}
                 value={claudeCodeSource}
                 onChange={setClaudeCodeSource}
                 onInspection={setClaudeCodeCheck}
@@ -258,20 +258,18 @@ export function AddProfileModal({
                   onClick={() =>
                     setClaudeCodeSource(existingSession.claudeCodeDir ?? "")
                   }
-                  className="-mt-1 text-left text-[11px] text-neutral-500 underline decoration-dotted hover:text-neutral-300 cursor-pointer"
+                  className="-mt-1 text-start text-[11px] text-neutral-500 underline decoration-dotted hover:text-neutral-300 cursor-pointer"
                 >
-                  Utiliser {existingSession.claudeCodeDir} (CLI de ce poste)
+                  {t("profile.useCliDir", { path: existingSession.claudeCodeDir })}
                 </button>
               )}
               {!hasImportSource && (
                 <p className="text-amber-400">
-                  Aucun dossier source. Choisissez-en au moins un avec
-                  Parcourir.
+                  {t("profile.noSource")}
                 </p>
               )}
               <p className="text-neutral-500">
-                Les champs sont pré-remplis avec les dossiers détectés. Les
-                caches lourds et vm_bundles sont ignorés lors de la copie.
+                {t("profile.sourcesNote")}
               </p>
             </div>
           )}
@@ -295,7 +293,7 @@ export function AddProfileModal({
               onClick={onClose}
               className="rounded-lg px-3.5 py-2 text-xs font-medium text-neutral-300 hover:bg-neutral-800 cursor-pointer"
             >
-              Annuler
+              {t("common.cancel")}
             </button>
             <button
               type="submit"
@@ -305,7 +303,7 @@ export function AddProfileModal({
               }
               className="rounded-lg bg-[#D97757] px-4 py-2 text-xs font-semibold text-white hover:bg-[#c56748] disabled:opacity-50 cursor-pointer"
             >
-              {busy ? "Traitement..." : submitLabel}
+              {busy ? t("common.processing") : submitLabel}
             </button>
           </div>
         </form>

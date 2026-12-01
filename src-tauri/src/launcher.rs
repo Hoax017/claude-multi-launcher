@@ -23,40 +23,40 @@ pub struct LaunchResult {
 /// Errors produced while resolving, launching, focusing, or stopping an instance.
 #[derive(Debug, Error)]
 pub enum LauncherError {
-    #[error("Profil introuvable : {0}")]
+    #[error("Profile not found: {0}")]
     ProfileNotFound(String),
 
-    #[error("L'exécutable Claude configuré est introuvable : {0}")]
+    #[error("Configured Claude executable not found: {0}")]
     ConfiguredExecutableNotFound(PathBuf),
 
     #[cfg_attr(
         not(target_os = "macos"),
         error(
-            "Impossible de détecter claude.exe automatiquement. Veuillez configurer son chemin dans les paramètres."
+            "Could not detect claude.exe automatically. Set its path in Settings."
         )
     )]
     #[cfg_attr(
         target_os = "macos",
         error(
-            "Impossible de détecter Claude.app automatiquement. Veuillez configurer son chemin dans les paramètres."
+            "Could not detect Claude.app automatically. Set its path in Settings."
         )
     )]
     ExecutableNotFound,
 
-    #[error("Impossible de préparer les dossiers isolés du profil : {0}")]
+    #[error("Could not prepare the profile's isolated folders: {0}")]
     DirectorySetup(#[source] std::io::Error),
 
-    #[error("Échec du lancement de '{path}' : {source}")]
+    #[error("Failed to launch '{path}': {source}")]
     SpawnFailed {
         path: PathBuf,
         #[source]
         source: std::io::Error,
     },
 
-    #[error("Aucune instance active pour le profil : {0}")]
+    #[error("No running instance for profile: {0}")]
     ProcessNotRunning(String),
 
-    #[error("Impossible d'arrêter le processus {pid} : {source}")]
+    #[error("Could not stop process {pid}: {source}")]
     KillFailed {
         pid: u32,
         #[source]
@@ -696,15 +696,15 @@ pub fn launch_cli(profile: &Profile, cwd: Option<&Path>) -> Result<(), String> {
 
     if !cli_found {
         return Err(
-            "Claude Code (CLI) introuvable dans le PATH. Installez Claude Code puis réessayez."
+            "Claude Code (CLI) not found in PATH. Install Claude Code and try again."
                 .into(),
         );
     }
     fs::create_dir_all(&profile.claude_config_dir)
-        .map_err(|e| format!("Impossible de créer le dossier de config : {e}"))?;
+        .map_err(|e| format!("Could not create the config folder: {e}"))?;
     let home = match cwd {
         Some(dir) if dir.is_dir() => dir.to_path_buf(),
-        Some(dir) => return Err(format!("Dossier introuvable : {}", dir.display())),
+        Some(dir) => return Err(format!("Folder not found: {}", dir.display())),
         None => dirs::home_dir().unwrap_or_else(|| PathBuf::from(".")),
     };
 
@@ -727,7 +727,7 @@ pub fn launch_cli(profile: &Profile, cwd: Option<&Path>) -> Result<(), String> {
             .current_dir(&home)
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()
-            .map_err(|e| format!("Impossible d'ouvrir le terminal : {e}"))?;
+            .map_err(|e| format!("Could not open the terminal: {e}"))?;
     }
 
     #[cfg(target_os = "macos")]
@@ -757,7 +757,7 @@ pub fn launch_cli(profile: &Profile, cwd: Option<&Path>) -> Result<(), String> {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .spawn()
-            .map_err(|e| format!("Impossible d'ouvrir le Terminal : {e}"))?;
+            .map_err(|e| format!("Could not open Terminal: {e}"))?;
     }
 
     #[cfg(all(unix, not(target_os = "macos")))]
@@ -768,7 +768,7 @@ pub fn launch_cli(profile: &Profile, cwd: Option<&Path>) -> Result<(), String> {
             .env("CLAUDE_CONFIG_DIR", &profile.claude_config_dir)
             .current_dir(&home)
             .spawn()
-            .map_err(|e| format!("Impossible d'ouvrir un terminal : {e}"))?;
+            .map_err(|e| format!("Could not open a terminal: {e}"))?;
     }
 
     Ok(())

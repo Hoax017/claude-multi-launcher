@@ -67,7 +67,7 @@ pub struct SyncSettings {
 }
 
 /// General launcher settings persisted in `profiles.json`.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct AppSettings {
     pub claude_executable_path: Option<PathBuf>,
@@ -75,6 +75,25 @@ pub struct AppSettings {
     pub master_profile_id: Option<String>,
     #[serde(default)]
     pub sync_options: SyncSettings,
+    /// UI language code (see `crate::i18n::SUPPORTED_LANGUAGES`).
+    #[serde(default = "default_language")]
+    pub language: String,
+}
+
+fn default_language() -> String {
+    crate::i18n::DEFAULT_LANGUAGE.to_string()
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            claude_executable_path: None,
+            launch_at_startup: false,
+            master_profile_id: None,
+            sync_options: SyncSettings::default(),
+            language: default_language(),
+        }
+    }
 }
 
 /// Resolved OS paths and detected Claude binary path.
@@ -133,31 +152,31 @@ pub struct UpdateProfileInput {
 /// Errors produced by profile & configuration operations.
 #[derive(Debug, Error)]
 pub enum ProfileError {
-    #[error("Le nom du profil ne peut pas être vide.")]
+    #[error("Profile name cannot be empty.")]
     EmptyName,
 
-    #[error("Couleur de badge invalide '{0}' (format attendu : #RRGGBB).")]
+    #[error("Invalid badge color '{0}' (expected format: #RRGGBB).")]
     InvalidBadgeColor(String),
 
-    #[error("Profil introuvable : {0}")]
+    #[error("Profile not found: {0}")]
     ProfileNotFound(String),
 
-    #[error("Le profil maître '{0}' n'existe pas.")]
+    #[error("Master profile '{0}' does not exist.")]
     MasterProfileNotFound(String),
 
-    #[error("Nom de variable d'environnement invalide ou réservé : '{0}'")]
+    #[error("Invalid or reserved environment variable name: '{0}'")]
     InvalidEnvVar(String),
 
-    #[error("Aucune session Claude existante trouvée (%APPDATA%\\Claude ou ~/.claude).")]
+    #[error("No existing Claude session found (%APPDATA%\\Claude or ~/.claude).")]
     NoExistingSessionFound,
 
-    #[error("Erreur d'entrée/sortie : {0}")]
+    #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
 
-    #[error("Le fichier {0} est verrouillé par un autre programme. Fermez Claude (celui qui utilise ce dossier) puis relancez l'import.")]
+    #[error("File {0} is locked by another program. Close Claude (the one using this folder), then retry the import.")]
     SourceLocked(String),
 
-    #[error("Erreur de sérialisation JSON : {0}")]
+    #[error("JSON serialization error: {0}")]
     Json(#[from] serde_json::Error),
 }
 
@@ -483,6 +502,8 @@ impl ProfileStore {
             }
         }
 
+        next.language = crate::i18n::normalize_language(&next.language).to_string();
+
         let prev = self.settings.clone();
         self.settings = next;
         if let Err(err) = self.save() {
@@ -525,7 +546,7 @@ impl ProfileStore {
                     if !path.is_dir() {
                         return Err(ProfileError::Io(std::io::Error::new(
                             std::io::ErrorKind::NotFound,
-                            format!("Dossier source introuvable : {}", path.display()),
+                            format!("Source folder not found: {}", path.display()),
                         )));
                     }
                 }
@@ -622,7 +643,7 @@ struct LockedFile(PathBuf);
 
 impl std::fmt::Display for LockedFile {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "fichier verrouillé : {}", self.0.display())
+        write!(f, "file locked: {}", self.0.display())
     }
 }
 
@@ -708,16 +729,16 @@ pub fn apply_launch_at_startup(enabled: bool) -> Result<(), String> {
                 r"Software\Microsoft\Windows\CurrentVersion\Run",
                 KEY_SET_VALUE,
             )
-            .map_err(|e| format!("Impossible d'ouvrir la clé Run Windows : {e}"))?;
+            .map_err(|e| format!("Could not open the Windows Run key: {e}"))?;
 
         const VALUE_NAME: &str = "ClaudeMultiLauncher";
         if enabled {
             let exe = std::env::current_exe()
-                .map_err(|e| format!("Impossible de résoudre le chemin de l'exécutable : {e}"))?;
+                .map_err(|e| format!("Could not resolve the executable path: {e}"))?;
             let command = format!("\"{}\"", exe.display());
             run_key
                 .set_value(VALUE_NAME, &command)
-                .map_err(|e| format!("Impossible d'activer le lancement au démarrage : {e}"))?;
+                .map_err(|e| format!("Could not enable launch at startup: {e}"))?;
         } else {
             let _ = run_key.delete_value(VALUE_NAME);
         }
@@ -726,20 +747,20 @@ pub fn apply_launch_at_startup(enabled: bool) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
         let home = dirs::home_dir()
-            .ok_or_else(|| "Impossible de trouver le dossier personnel.".to_string())?;
+            .ok_or_else(|| "Could not find the home folder.".to_string())?;
         let plist = launch_agent_path(&home);
         if enabled {
             let exe = std::env::current_exe()
-                .map_err(|e| format!("Impossible de résoudre le chemin de l'exécutable : {e}"))?;
+                .map_err(|e| format!("Could not resolve the executable path: {e}"))?;
             if let Some(dir) = plist.parent() {
                 fs::create_dir_all(dir)
-                    .map_err(|e| format!("Impossible de créer {} : {e}", dir.display()))?;
+                    .map_err(|e| format!("Could not create {}: {e}", dir.display()))?;
             }
             fs::write(&plist, launch_agent_plist(&exe))
-                .map_err(|e| format!("Impossible d'activer le lancement au démarrage : {e}"))?;
+                .map_err(|e| format!("Could not enable launch at startup: {e}"))?;
         } else if plist.exists() {
             fs::remove_file(&plist)
-                .map_err(|e| format!("Impossible de désactiver le lancement au démarrage : {e}"))?;
+                .map_err(|e| format!("Could not disable launch at startup: {e}"))?;
         }
     }
 
@@ -972,9 +993,11 @@ mod tests {
                     sync_mcp_servers: true,
                     sync_skills_and_commands: false,
                 },
+                language: "fr".into(),
             })
             .unwrap();
         assert!(settings.launch_at_startup);
+        assert_eq!(settings.language, "fr");
 
         // Deleting master profile clears master_profile_id and deletes directory.
         store.delete_profile("pro-1-perso", true).unwrap();

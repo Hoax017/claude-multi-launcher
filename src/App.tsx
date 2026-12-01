@@ -9,6 +9,7 @@ import { CliLaunchModal, folderName } from "./components/CliLaunchModal";
 import { SettingsModal } from "./components/SettingsModal";
 import { tauriApi } from "./lib/tauriApi";
 import { listen } from "@tauri-apps/api/event";
+import { setLanguage, useT } from "./i18n";
 import type {
   AppPaths,
   AppSettings,
@@ -26,9 +27,11 @@ const DEFAULT_SETTINGS: AppSettings = {
     syncMcpServers: false,
     syncSkillsAndCommands: false,
   },
+  language: "en",
 };
 
 export function App() {
+  const t = useT();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
   const [appPaths, setAppPaths] = useState<AppPaths | null>(null);
@@ -67,6 +70,7 @@ export function App() {
       ]);
       setProfiles(nextProfiles);
       setSettings(nextSettings);
+      setLanguage(nextSettings.language);
       setAppPaths(nextPaths);
     } catch (err) {
       setErrorMsg(String(err));
@@ -80,6 +84,14 @@ export function App() {
 
     let unlistenStatus: (() => void) | undefined;
     let unlistenTrayError: (() => void) | undefined;
+    let unlistenSettings: (() => void) | undefined;
+
+    void tauriApi.onSettingsChanged((next) => {
+      setSettings(next);
+      setLanguage(next.language);
+    }).then((fn) => {
+      unlistenSettings = fn;
+    });
 
     void tauriApi.onProfilesStatusChanged(() => {
       void tauriApi.listProfiles().then(setProfiles).catch(() => {});
@@ -96,6 +108,7 @@ export function App() {
     return () => {
       unlistenStatus?.();
       unlistenTrayError?.();
+      unlistenSettings?.();
     };
   }, [loadAll]);
 
@@ -157,7 +170,7 @@ export function App() {
           badgeColor: payload.badgeColor,
         });
         await saveEnv(payload.profileId, false);
-        setNoticeMsg(`Profil « ${payload.name} » mis à jour.`);
+        setNoticeMsg(t("notice.profileUpdated", { name: payload.name }));
       } else if (payload.mode === "import") {
         const res = await tauriApi.importExistingAccount(
           {
@@ -168,7 +181,7 @@ export function App() {
         );
         await saveEnv(res.profile.id, true);
         setNoticeMsg(
-          `Compte importé dans « ${res.profile.name} » (${res.copiedFiles} fichiers copiés).`
+          t("notice.accountImported", { name: res.profile.name, count: res.copiedFiles })
         );
       } else {
         const created = await tauriApi.createProfile({
@@ -176,7 +189,7 @@ export function App() {
           badgeColor: payload.badgeColor,
         });
         await saveEnv(created.id, true);
-        setNoticeMsg(`Profil « ${created.name} » créé.`);
+        setNoticeMsg(t("notice.profileCreated", { name: created.name }));
       }
       setModalOpen(false);
       setProfiles(await tauriApi.listProfiles());
@@ -189,8 +202,8 @@ export function App() {
       setProfiles(await tauriApi.listProfiles());
       setNoticeMsg(
         res.alreadyRunning
-          ? `Instance déjà active (PID ${res.pid}) mise au premier plan.`
-          : `Instance lancée (PID ${res.pid}).`
+          ? t("notice.alreadyRunning", { pid: res.pid })
+          : t("notice.launched", { pid: res.pid })
       );
     });
 
@@ -200,8 +213,8 @@ export function App() {
       setProfiles(await tauriApi.listProfiles());
       setNoticeMsg(
         dir
-          ? `Claude Code (CLI) ouvert dans ${folderName(dir)}.`
-          : "Claude Code (CLI) ouvert dans un terminal."
+          ? t("notice.cliOpenedIn", { folder: folderName(dir) })
+          : t("notice.cliOpened")
       );
     });
 
@@ -214,7 +227,7 @@ export function App() {
     runAction(async () => {
       await tauriApi.stopProfile(profileId);
       setProfiles(await tauriApi.listProfiles());
-      setNoticeMsg("Instance arrêtée.");
+      setNoticeMsg(t("notice.stopped"));
     });
 
   const handleDelete = (profileId: string, deleteFiles: boolean) =>
@@ -226,22 +239,23 @@ export function App() {
       ]);
       setProfiles(nextProfiles);
       setSettings(nextSettings);
-      setNoticeMsg("Profil supprimé.");
+      setNoticeMsg(t("notice.deleted"));
     });
 
   const handleSwitchNext = () =>
     runAction(async () => {
       const res = await tauriApi.switchToNextProfile();
       setProfiles(await tauriApi.listProfiles());
-      setNoticeMsg(`Bascule effectuée (PID ${res.pid}).`);
+      setNoticeMsg(t("notice.switched", { pid: res.pid }));
     });
 
   const handleSaveSettings = (next: AppSettings) =>
     runAction(async () => {
       const saved = await tauriApi.updateSettings(next);
       setSettings(saved);
+      setLanguage(saved.language);
       setSettingsOpen(false);
-      setNoticeMsg("Paramètres enregistrés.");
+      setNoticeMsg(t("notice.settingsSaved"));
     });
 
   const runningCount = profiles.filter(
@@ -259,8 +273,7 @@ export function App() {
                 Claude Multi-Account Launcher
               </h1>
               <p className="text-xs text-neutral-400">
-                {runningCount} actif{runningCount > 1 ? "s" : ""} sur{" "}
-                {profiles.length} profil{profiles.length > 1 ? "s" : ""}
+                {t("app.summary", { running: runningCount, count: profiles.length })}
               </p>
             </div>
           </div>
@@ -272,7 +285,7 @@ export function App() {
               onClick={handleSwitchNext}
               className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs font-medium text-neutral-200 hover:bg-neutral-800 disabled:opacity-40 cursor-pointer"
             >
-              Profil suivant
+              {t("app.nextProfile")}
             </button>
             <button
               type="button"
@@ -280,7 +293,7 @@ export function App() {
               onClick={openImportModal}
               className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs font-medium text-neutral-200 hover:bg-neutral-800 disabled:opacity-40 cursor-pointer"
             >
-              Importer un compte
+              {t("app.importAccount")}
             </button>
             <button
               type="button"
@@ -288,7 +301,7 @@ export function App() {
               onClick={openCreateModal}
               className="rounded-lg bg-[#D97757] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#c56748] disabled:opacity-50 cursor-pointer"
             >
-              + Nouveau profil
+              {t("app.newProfile")}
             </button>
             <button
               type="button"
@@ -296,7 +309,7 @@ export function App() {
               onClick={() => setSettingsOpen(true)}
               className="rounded-lg border border-neutral-800 bg-neutral-900 px-3 py-2 text-xs font-medium text-neutral-300 hover:bg-neutral-800 cursor-pointer"
             >
-              Paramètres
+              {t("app.settings")}
             </button>
           </div>
         </header>
@@ -315,7 +328,7 @@ export function App() {
                   onClick={() => setSettingsOpen(true)}
                   className="rounded-md bg-red-500/20 px-2.5 py-1 font-medium text-red-100 hover:bg-red-500/30 cursor-pointer"
                 >
-                  Configurer
+                  {t("app.configure")}
                 </button>
               )}
               <button
@@ -323,7 +336,7 @@ export function App() {
                 onClick={() => setErrorMsg(null)}
                 className="text-red-300 hover:text-white cursor-pointer"
               >
-                Fermer
+                {t("common.close")}
               </button>
             </div>
           </div>
@@ -337,7 +350,7 @@ export function App() {
               onClick={() => setNoticeMsg(null)}
               className="text-emerald-300 hover:text-white cursor-pointer"
             >
-              Fermer
+              {t("common.close")}
             </button>
           </div>
         )}
@@ -345,7 +358,7 @@ export function App() {
         <section className="space-y-3">
           {loading ? (
             <div className="rounded-xl border border-neutral-800 bg-neutral-900/40 p-8 text-center text-sm text-neutral-400">
-              Chargement des profils...
+              {t("app.loading")}
             </div>
           ) : profiles.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-neutral-800 bg-neutral-900/30 p-10 text-center space-y-4">
@@ -354,11 +367,10 @@ export function App() {
               </div>
               <div className="space-y-1">
                 <h2 className="text-base font-medium text-neutral-200">
-                  Aucun profil configuré
+                  {t("app.emptyTitle")}
                 </h2>
                 <p className="text-xs text-neutral-400 max-w-md mx-auto">
-                  Créez un profil isolé ou importez votre session Claude
-                  existante pour lancer plusieurs comptes simultanément.
+                  {t("app.emptyBody")}
                 </p>
               </div>
               <div className="flex items-center justify-center gap-2.5 pt-1">
@@ -367,14 +379,14 @@ export function App() {
                   onClick={openImportModal}
                   className="rounded-lg border border-neutral-700 px-3.5 py-2 text-xs font-medium text-neutral-200 hover:bg-neutral-800 cursor-pointer"
                 >
-                  Importer un compte existant
+                  {t("app.importExisting")}
                 </button>
                 <button
                   type="button"
                   onClick={openCreateModal}
                   className="rounded-lg bg-[#D97757] px-4 py-2 text-xs font-semibold text-white hover:bg-[#c56748] cursor-pointer"
                 >
-                  + Créer un profil
+                  {t("app.createProfile")}
                 </button>
               </div>
             </div>

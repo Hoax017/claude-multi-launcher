@@ -4,6 +4,7 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::i18n::{tray_strings, TrayStrings};
 use crate::profiles::{Profile, ProfileStatus};
 use crate::AppState;
 
@@ -18,23 +19,26 @@ const MENU_QUIT: &str = "quit";
 pub type StatusSnapshot = Vec<(String, String, Option<u32>, bool, Option<crate::usage::PlanUsage>)>;
 
 /// Formats a profile row in the System Tray menu with a live status indicator.
-pub fn format_profile_menu_label(profile: &Profile) -> String {
+pub fn format_profile_menu_label(profile: &Profile, s: &TrayStrings) -> String {
     match profile.status {
-        ProfileStatus::Running { pid } => format!("🟢 {} (Ouvert, PID {})", profile.name, pid),
-        ProfileStatus::Stopped => format!("⚪ {} (Fermé)", profile.name),
+        ProfileStatus::Running { pid } => {
+            format!("🟢 {} ({}, PID {})", profile.name, s.running, pid)
+        }
+        ProfileStatus::Stopped => format!("⚪ {} ({})", profile.name, s.stopped),
     }
 }
 
 /// Tray icon tooltip: one line per profile with its plan usage.
 /// Windows truncates tray tooltips to 127 characters.
-pub fn format_tray_tooltip(profiles: &[Profile]) -> String {
+pub fn format_tray_tooltip(profiles: &[Profile], s: &TrayStrings) -> String {
     let mut text = String::from("Claude Launcher");
     for p in profiles {
         let line = match p.usage {
-            Some(u) => format!("
-{} : 5 h {}% · 7 j {}%", p.name, u.five_hour, u.seven_day),
-            None => format!("
-{} : usage inconnu", p.name),
+            Some(u) => format!(
+                "\n{}: {} {}% · {} {}%",
+                p.name, s.five_hours, u.five_hour, s.seven_days, u.seven_day
+            ),
+            None => format!("\n{}: {}", p.name, s.usage_unknown),
         };
         if text.chars().count() + line.chars().count() > 127 {
             break;
@@ -91,28 +95,33 @@ pub fn snapshot_profiles(profiles: &[Profile]) -> StatusSnapshot {
         .collect()
 }
 
-fn collect_live_profiles(app: &AppHandle) -> Result<Vec<Profile>, String> {
+/// Live profiles plus the UI language code, read under one store lock.
+fn collect_live_profiles(app: &AppHandle) -> Result<(Vec<Profile>, String), String> {
     let state = app.state::<AppState>();
     let store = state
         .store
         .lock()
-        .map_err(|_| "Verrou du magasin de profils corrompu.".to_string())?;
+        .map_err(|_| "Profile store lock poisoned.".to_string())?;
     let mut tracker = state
         .tracker
         .lock()
-        .map_err(|_| "Verrou du suivi de processus corrompu.".to_string())?;
+        .map_err(|_| "Process tracker lock poisoned.".to_string())?;
     let mut profiles = store.list_profiles().to_vec();
     tracker.apply_statuses(&mut profiles);
-    Ok(profiles)
+    Ok((profiles, store.settings().language.clone()))
 }
 
-fn build_tray_menu(app: &AppHandle, profiles: &[Profile]) -> tauri::Result<Menu<tauri::Wry>> {
+fn build_tray_menu(
+    app: &AppHandle,
+    profiles: &[Profile],
+    s: &TrayStrings,
+) -> tauri::Result<Menu<tauri::Wry>> {
     let menu = Menu::new(app)?;
 
     let open_item = MenuItem::with_id(
         app,
         MENU_OPEN_WINDOW,
-        "Afficher le gestionnaire",
+        s.open_manager,
         true,
         None::<&str>,
     )?;
@@ -123,7 +132,7 @@ fn build_tray_menu(app: &AppHandle, profiles: &[Profile]) -> tauri::Result<Menu<
         let empty_item = MenuItem::with_id(
             app,
             MENU_EMPTY_PROFILES,
-            "Aucun profil configuré",
+            s.no_profiles,
             false,
             None::<&str>,
         )?;
@@ -133,7 +142,7 @@ fn build_tray_menu(app: &AppHandle, profiles: &[Profile]) -> tauri::Result<Menu<
             let item = MenuItem::with_id(
                 app,
                 profile_menu_id(&profile.id),
-                format_profile_menu_label(profile),
+                format_profile_menu_label(profile, s),
                 true,
                 None::<&str>,
             )?;
@@ -146,7 +155,7 @@ fn build_tray_menu(app: &AppHandle, profiles: &[Profile]) -> tauri::Result<Menu<
     let switch_item = MenuItem::with_id(
         app,
         MENU_SWITCH_NEXT,
-        "Basculer vers le profil suivant",
+        s.switch_next,
         !profiles.is_empty(),
         None::<&str>,
     )?;
@@ -154,7 +163,7 @@ fn build_tray_menu(app: &AppHandle, profiles: &[Profile]) -> tauri::Result<Menu<
 
     menu.append(&PredefinedMenuItem::separator(app)?)?;
 
-    let quit_item = MenuItem::with_id(app, MENU_QUIT, "Quitter", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, MENU_QUIT, s.quit, true, None::<&str>)?;
     menu.append(&quit_item)?;
 
     Ok(menu)
@@ -170,13 +179,14 @@ pub fn show_main_window(app: &AppHandle) {
 
 /// Rebuilds the System Tray menu from the current profiles and live PID statuses.
 pub fn refresh_tray(app: &AppHandle) -> Result<StatusSnapshot, String> {
-    let profiles = collect_live_profiles(app)?;
+    let (profiles, lang) = collect_live_profiles(app)?;
     let snapshot = snapshot_profiles(&profiles);
+    let s = tray_strings(&lang);
 
     if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        let menu = build_tray_menu(app, &profiles).map_err(|e| e.to_string())?;
+        let menu = build_tray_menu(app, &profiles, s).map_err(|e| e.to_string())?;
         tray.set_menu(Some(menu)).map_err(|e| e.to_string())?;
-        let _ = tray.set_tooltip(Some(format_tray_tooltip(&profiles)));
+        let _ = tray.set_tooltip(Some(format_tray_tooltip(&profiles, s)));
     }
 
     Ok(snapshot)
@@ -190,7 +200,7 @@ fn launch_profile_from_tray(app: &AppHandle, profile_id: &str) {
         match (store_guard, tracker_guard) {
             (Ok(store), Ok(mut tracker)) => {
                 if let Err(err) = crate::sync::sync_target_profile_if_configured(&store, profile_id) {
-                    eprintln!("[tray] Synchronisation ignorée pour '{profile_id}': {err}");
+                    eprintln!("[tray] Sync skipped for '{profile_id}': {err}");
                 }
                 Some(tracker.launch_profile(&store, profile_id))
             }
@@ -199,7 +209,7 @@ fn launch_profile_from_tray(app: &AppHandle, profile_id: &str) {
     };
 
     if let Some(Err(err)) = launch_outcome {
-        eprintln!("[tray] Échec du lancement pour '{profile_id}': {err}");
+        eprintln!("[tray] Launch failed for '{profile_id}': {err}");
         let _ = app.emit("tray-error", err.to_string());
     }
 
@@ -230,9 +240,10 @@ fn switch_next_from_tray(app: &AppHandle) {
 
 /// Initializes the System Tray icon, dynamic menu, click handlers, and status polling.
 pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
-    let profiles = collect_live_profiles(app).unwrap_or_default();
+    let (profiles, lang) = collect_live_profiles(app).unwrap_or_default();
     let initial_snapshot = snapshot_profiles(&profiles);
-    let menu = build_tray_menu(app, &profiles)?;
+    let strings = tray_strings(&lang);
+    let menu = build_tray_menu(app, &profiles, strings)?;
     let builder = TrayIconBuilder::with_id(TRAY_ID);
     // macOS menu bar: monochrome template icon, tinted by the system for
     // light and dark menu bars.
@@ -242,7 +253,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let builder = builder.icon(tauri::include_image!("icons/tray.png"));
 
     builder
-        .tooltip(format_tray_tooltip(&profiles))
+        .tooltip(format_tray_tooltip(&profiles, strings))
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_tray_icon_event(|tray, event| {
@@ -289,16 +300,17 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
         let mut last_snapshot = initial_snapshot;
         loop {
             std::thread::sleep(Duration::from_secs(3));
-            let Ok(current) = collect_live_profiles(&app_handle) else {
+            let Ok((current, lang)) = collect_live_profiles(&app_handle) else {
                 continue;
             };
             let current_snapshot = snapshot_profiles(&current);
             if current_snapshot != last_snapshot {
                 last_snapshot = current_snapshot;
                 if let Some(tray) = app_handle.tray_by_id(TRAY_ID) {
-                    if let Ok(menu) = build_tray_menu(&app_handle, &current) {
+                    let s = tray_strings(&lang);
+                    if let Ok(menu) = build_tray_menu(&app_handle, &current, s) {
                         let _ = tray.set_menu(Some(menu));
-                        let _ = tray.set_tooltip(Some(format_tray_tooltip(&current)));
+                        let _ = tray.set_tooltip(Some(format_tray_tooltip(&current, s)));
                     }
                 }
                 let _ = app_handle.emit("profiles-status-changed", ());
@@ -380,11 +392,17 @@ mod tests {
         let running = sample_profile("pro-1", "Perso", ProfileStatus::Running { pid: 4242 });
         let stopped = sample_profile("pro-2", "Travail", ProfileStatus::Stopped);
 
+        let fr = tray_strings("fr");
         assert_eq!(
-            format_profile_menu_label(&running),
+            format_profile_menu_label(&running, fr),
             "🟢 Perso (Ouvert, PID 4242)"
         );
-        assert_eq!(format_profile_menu_label(&stopped), "⚪ Travail (Fermé)");
+        assert_eq!(format_profile_menu_label(&stopped, fr), "⚪ Travail (Fermé)");
+        let en = tray_strings("en");
+        assert_eq!(
+            format_profile_menu_label(&running, en),
+            "🟢 Perso (Open, PID 4242)"
+        );
 
         let menu_id = profile_menu_id("pro-1");
         assert_eq!(menu_id, "profile:pro-1");

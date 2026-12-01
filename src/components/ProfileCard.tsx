@@ -3,6 +3,7 @@ import type { Profile } from "../types/profile";
 import { BrandMark } from "./BrandMark";
 import { LaunchSplitButton } from "./LaunchSplitButton";
 import { UsageBars } from "./UsageBars";
+import { useT } from "../i18n";
 
 export interface ProfileCardProps {
   profile: Profile;
@@ -29,6 +30,7 @@ export function ProfileCard({
   onEdit,
   onDelete,
 }: ProfileCardProps) {
+  const t = useT();
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleteFiles, setDeleteFiles] = useState(true);
 
@@ -70,19 +72,19 @@ export function ProfileCard({
                     isRunning ? "bg-emerald-400" : "bg-neutral-500"
                   }`}
                 />
-                {isRunning ? `Ouvert (PID ${runningPid})` : "Fermé"}
+                {isRunning ? t("status.openPid", { pid: runningPid ?? "" }) : t("status.closed")}
               </span>
 
               {profile.cliRunning && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-300 ring-1 ring-sky-500/30">
                   <span className="h-1.5 w-1.5 rounded-full bg-sky-400" />
-                  CLI ouvert
+                  {t("status.cliOpen")}
                 </span>
               )}
 
               {isMaster && (
                 <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300 ring-1 ring-amber-500/30">
-                  Profil maître
+                  {t("profile.master")}
                 </span>
               )}
             </div>
@@ -99,7 +101,7 @@ export function ProfileCard({
           {isRunning ? (
             <>
               <LaunchSplitButton
-                label="Afficher"
+                label={t("action.show")}
                 variant="neutral"
                 disabled={busy}
                 onMain={() => onFocus(profile.id)}
@@ -113,12 +115,12 @@ export function ProfileCard({
                 onClick={() => onStop(profile.id)}
                 className="rounded-lg bg-red-500/15 px-3 py-1.5 text-xs font-medium text-red-300 ring-1 ring-red-500/30 hover:bg-red-500/25 disabled:opacity-50 cursor-pointer"
               >
-                Arrêter
+                {t("action.stop")}
               </button>
             </>
           ) : (
             <LaunchSplitButton
-              label="Lancer"
+              label={t("action.launch")}
               disabled={busy}
               onMain={() => onLaunch(profile.id)}
               onLaunchCli={(dir) => onLaunchCli(profile.id, dir)}
@@ -133,7 +135,7 @@ export function ProfileCard({
             onClick={() => onEdit(profile)}
             className="rounded-lg border border-neutral-700 px-2.5 py-1.5 text-xs font-medium text-neutral-300 hover:bg-neutral-800 disabled:opacity-50 cursor-pointer"
           >
-            Modifier
+            {t("action.edit")}
           </button>
 
           <button
@@ -141,13 +143,13 @@ export function ProfileCard({
             disabled={busy || isRunning}
             title={
               isRunning
-                ? "Arrêtez l'instance avant de supprimer ce profil"
-                : "Supprimer ce profil"
+                ? t("profile.stopBeforeDelete")
+                : t("profile.deleteThis")
             }
             onClick={() => setConfirmingDelete((prev) => !prev)}
             className="rounded-lg border border-neutral-800 px-2.5 py-1.5 text-xs font-medium text-neutral-400 hover:border-red-500/40 hover:text-red-300 disabled:opacity-40 cursor-pointer"
           >
-            Supprimer
+            {t("action.delete")}
           </button>
         </div>
       </div>
@@ -156,7 +158,7 @@ export function ProfileCard({
         <div className="mt-3 flex flex-col gap-3 rounded-lg border border-red-500/30 bg-red-950/20 p-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="space-y-1">
             <p className="text-xs font-medium text-red-200">
-              Confirmer la suppression de « {profile.name} » ?
+              {t("profile.confirmDelete", { name: profile.name })}
             </p>
             <label className="flex items-center gap-2 text-xs text-neutral-300 cursor-pointer">
               <input
@@ -165,7 +167,7 @@ export function ProfileCard({
                 onChange={(e) => setDeleteFiles(e.target.checked)}
                 className="rounded border-neutral-600 bg-neutral-900 accent-red-500"
               />
-              Supprimer également les dossiers isolés sur le disque
+              {t("profile.deleteFiles")}
             </label>
           </div>
 
@@ -176,7 +178,7 @@ export function ProfileCard({
               onClick={() => setConfirmingDelete(false)}
               className="rounded-lg px-2.5 py-1 text-xs text-neutral-300 hover:bg-neutral-800 cursor-pointer"
             >
-              Annuler
+              {t("common.cancel")}
             </button>
             <button
               type="button"
@@ -184,7 +186,7 @@ export function ProfileCard({
               onClick={handleConfirmDelete}
               className="rounded-lg bg-red-600 px-3 py-1 text-xs font-semibold text-white hover:bg-red-500 disabled:opacity-50 cursor-pointer"
             >
-              Confirmer
+              {t("common.confirm")}
             </button>
           </div>
         </div>
