@@ -111,31 +111,38 @@
 
   applyLang(lang);
 
-  // Stable names uploaded by CI next to the versioned installers; suffix match is the fallback.
+  // Stable names uploaded by CI next to the versioned installers, so
+  // releases/latest/download/<name> always serves the newest binary directly.
+  var LATEST_DL = "https://github.com/" + REPO + "/releases/latest/download/";
+  var RELEASES = "https://github.com/" + REPO + "/releases";
   var ASSETS = {
-    "windows-setup":    { stable: "Claude-Launcher-windows-setup.exe",    match: /-setup\.exe$/i },
-    "windows-msi":      { stable: "Claude-Launcher-windows.msi",          match: /\.msi$/i },
-    "windows-portable": { stable: "Claude-Launcher-windows-portable.exe", match: /portable\.exe$/i },
-    "macos-dmg":        { stable: "Claude-Launcher-macos.dmg",            match: /\.dmg$/i }
+    "windows-setup":    "Claude-Launcher-windows-setup.exe",
+    "windows-msi":      "Claude-Launcher-windows.msi",
+    "windows-portable": "Claude-Launcher-windows-portable.exe",
+    "macos-dmg":        "Claude-Launcher-macos.dmg"
   };
+  if (primaryKey) {
+    document.querySelectorAll(".js-dl-primary").forEach(function (a) { a.href = LATEST_DL + ASSETS[primaryKey]; });
+  }
 
-  // Without a published release every link stays on the releases page instead of a 404.
+  // Version line, and a safety net: when the latest release lacks an asset
+  // (or no release is published yet), send that link to the releases page instead of a 404.
   fetch("https://api.github.com/repos/" + REPO + "/releases/latest", { headers: { Accept: "application/vnd.github+json" } })
-    .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (r) {
+      if (r.status === 404) return { assets: null };
+      if (!r.ok) throw new Error(r.status);
+      return r.json();
+    })
     .then(function (rel) {
-      var assets = rel.assets || [];
+      var names = (rel.assets || []).map(function (a) { return a.name; });
       Object.keys(ASSETS).forEach(function (key) {
-        var spec = ASSETS[key];
-        var hit = assets.find(function (a) { return a.name === spec.stable; }) ||
-                  assets.find(function (a) { return spec.match.test(a.name); });
-        if (!hit) return;
-        document.querySelectorAll('[data-asset="' + key + '"]').forEach(function (a) { a.href = hit.browser_download_url; });
+        if (rel.assets && names.indexOf(ASSETS[key]) >= 0) return;
+        document.querySelectorAll('[data-asset="' + key + '"]').forEach(function (a) { a.href = RELEASES; });
         if (key === primaryKey) {
-          document.querySelectorAll(".js-dl-primary").forEach(function (a) { a.href = hit.browser_download_url; });
+          document.querySelectorAll(".js-dl-primary").forEach(function (a) { a.href = RELEASES; });
         }
       });
-      release = rel;
-      renderDynamic();
+      if (rel.tag_name) { release = rel; renderDynamic(); }
     })
     .catch(function () {});
 
