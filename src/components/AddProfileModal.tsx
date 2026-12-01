@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { isMac } from "../lib/platform";
 import { BRAND_PRESETS, DEFAULT_BRAND_COLOR } from "../lib/brandPalette";
 import type {
   ExistingSessionInfo,
@@ -233,7 +234,11 @@ export function AddProfileModal({
                 id="import-appdata"
                 kind="claudeDesktop"
                 label="Claude Desktop (dossier de données)"
-                hint="Le dossier qui contient Local State, Local Storage et Network\Cookies. Ex. %LOCALAPPDATA%\Claude-Data\claude_xxx ou ton dossier perso."
+                hint={
+                  isMac
+                    ? "Le dossier qui contient Local State, Local Storage et Network/Cookies. Ex. ~/Library/Application Support/Claude."
+                    : "Le dossier qui contient Local State, Local Storage et Network\\Cookies. Ex. %LOCALAPPDATA%\\Claude-Data\\claude_xxx ou ton dossier perso."
+                }
                 value={appDataSource}
                 onChange={setAppDataSource}
                 onInspection={setAppDataCheck}

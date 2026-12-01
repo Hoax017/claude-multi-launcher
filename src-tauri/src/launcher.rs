@@ -29,8 +29,17 @@ pub enum LauncherError {
     #[error("L'exécutable Claude configuré est introuvable : {0}")]
     ConfiguredExecutableNotFound(PathBuf),
 
-    #[error(
-        "Impossible de détecter claude.exe automatiquement. Veuillez configurer son chemin dans les paramètres."
+    #[cfg_attr(
+        not(target_os = "macos"),
+        error(
+            "Impossible de détecter claude.exe automatiquement. Veuillez configurer son chemin dans les paramètres."
+        )
+    )]
+    #[cfg_attr(
+        target_os = "macos",
+        error(
+            "Impossible de détecter Claude.app automatiquement. Veuillez configurer son chemin dans les paramètres."
+        )
     )]
     ExecutableNotFound,
 

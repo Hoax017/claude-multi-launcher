@@ -723,10 +723,71 @@ pub fn apply_launch_at_startup(enabled: bool) -> Result<(), String> {
         }
     }
 
-    #[cfg(not(target_os = "windows"))]
+    #[cfg(target_os = "macos")]
+    {
+        let home = dirs::home_dir()
+            .ok_or_else(|| "Impossible de trouver le dossier personnel.".to_string())?;
+        let plist = launch_agent_path(&home);
+        if enabled {
+            let exe = std::env::current_exe()
+                .map_err(|e| format!("Impossible de résoudre le chemin de l'exécutable : {e}"))?;
+            if let Some(dir) = plist.parent() {
+                fs::create_dir_all(dir)
+                    .map_err(|e| format!("Impossible de créer {} : {e}", dir.display()))?;
+            }
+            fs::write(&plist, launch_agent_plist(&exe))
+                .map_err(|e| format!("Impossible d'activer le lancement au démarrage : {e}"))?;
+        } else if plist.exists() {
+            fs::remove_file(&plist)
+                .map_err(|e| format!("Impossible de désactiver le lancement au démarrage : {e}"))?;
+        }
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     let _ = enabled;
 
     Ok(())
+}
+
+/// Label of the macOS LaunchAgent (same as the bundle identifier).
+#[cfg(any(target_os = "macos", test))]
+const LAUNCH_AGENT_LABEL: &str = "io.github.claude-switcher.launcher";
+
+/// `~/Library/LaunchAgents/<label>.plist`, read by launchd at login.
+#[cfg(any(target_os = "macos", test))]
+fn launch_agent_path(home: &Path) -> PathBuf {
+    home.join("Library")
+        .join("LaunchAgents")
+        .join(format!("{LAUNCH_AGENT_LABEL}.plist"))
+}
+
+/// LaunchAgent plist starting `exe` once at login.
+#[cfg(any(target_os = "macos", test))]
+fn launch_agent_plist(exe: &Path) -> String {
+    let exe = exe
+        .to_string_lossy()
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;");
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>{LAUNCH_AGENT_LABEL}</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>{exe}</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>ProcessType</key>
+    <string>Interactive</string>
+</dict>
+</plist>
+"#
+    )
 }
 
 /// Resolves the OS-specific base directory for `ClaudeLauncher`.
@@ -1084,5 +1145,19 @@ mod tests {
         let r = reloaded.get_profile(&p.id).unwrap();
         assert_eq!(r.cli_recent_dirs.len(), 3);
         assert_eq!(r.env_vars.get("DISABLE_TELEMETRY").map(String::as_str), Some("1"));
+    }
+
+    #[test]
+    fn launch_agent_plist_is_well_formed() {
+        let path = launch_agent_path(Path::new("/Users/me"));
+        assert_eq!(
+            path,
+            Path::new("/Users/me/Library/LaunchAgents/io.github.claude-switcher.launcher.plist")
+        );
+        let plist = launch_agent_plist(Path::new(
+            "/Applications/A & B.app/Contents/MacOS/claude-multi-launcher",
+        ));
+        assert!(plist.contains("<string>/Applications/A &amp; B.app/Contents/MacOS/claude-multi-launcher</string>"));
+        assert!(plist.contains("<key>RunAtLoad</key>"));
     }
 }

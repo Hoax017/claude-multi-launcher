@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { isMac } from "../lib/platform";
 import type { AppPaths, AppSettings, Profile } from "../types/profile";
 
 export interface SettingsModalProps {
@@ -50,7 +51,9 @@ export function SettingsModal({
       setDetectHint(`Exécutable détecté : ${found}`);
     } else {
       setDetectHint(
-        "Aucun binaire claude.exe détecté automatiquement. Saisissez le chemin complet."
+        isMac
+          ? "Claude.app non détecté automatiquement. Saisissez le chemin complet (ex. /Applications/Claude.app)."
+          : "Aucun binaire claude.exe détecté automatiquement. Saisissez le chemin complet."
       );
     }
   };
@@ -102,7 +105,9 @@ export function SettingsModal({
                 onChange={(e) => setExecutablePath(e.target.value)}
                 placeholder={
                   appPaths?.detectedClaudeExecutable ??
-                  "%LOCALAPPDATA%\\AnthropicClaude\\claude.exe"
+                  (isMac
+                    ? "/Applications/Claude.app"
+                    : "%LOCALAPPDATA%\\AnthropicClaude\\claude.exe")
                 }
                 className="flex-1 rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs font-mono text-neutral-100 placeholder:text-neutral-500 focus:border-[#D97757] focus:outline-none"
               />
@@ -124,10 +129,14 @@ export function SettingsModal({
             <label className="flex items-center justify-between gap-3 cursor-pointer">
               <div>
                 <span className="block text-xs font-medium text-neutral-200">
-                  Lancer au démarrage de Windows
+                  {isMac
+                    ? "Lancer à l'ouverture de session macOS"
+                    : "Lancer au démarrage de Windows"}
                 </span>
                 <span className="block text-[11px] text-neutral-400">
-                  Démarre le lanceur dans le System Tray à l'ouverture de session
+                  {isMac
+                    ? "Démarre le lanceur dans la barre des menus à l'ouverture de session"
+                    : "Démarre le lanceur dans le System Tray à l'ouverture de session"}
                 </span>
               </div>
               <input

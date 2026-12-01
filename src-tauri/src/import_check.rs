@@ -96,7 +96,12 @@ fn inspect_desktop(path: &Path, out: &mut SourceInspection) {
     let local_storage = path.join("Local Storage").is_dir();
 
     out.items.push(CheckItem {
-        label: "Cookies (Network\\Cookies)".into(),
+        label: if cfg!(windows) {
+            "Cookies (Network\\Cookies)"
+        } else {
+            "Cookies (Network/Cookies)"
+        }
+        .into(),
         found: cookies.is_some(),
         required: true,
     });
@@ -152,10 +157,20 @@ fn inspect_desktop(path: &Path, out: &mut SourceInspection) {
 
 fn inspect_code(path: &Path, out: &mut SourceInspection) {
     let credentials = path.join(".credentials.json");
+    // macOS: Claude Code keeps its OAuth token in the Keychain, not in
+    // `.credentials.json`, so the file is optional there.
     out.items.push(CheckItem {
         label: ".credentials.json".into(),
         found: credentials.is_file(),
-        required: true,
+        required: cfg!(not(target_os = "macos")),
+    });
+    #[cfg(target_os = "macos")]
+    let in_keychain = keychain::has_code_credentials(path);
+    #[cfg(target_os = "macos")]
+    out.items.push(CheckItem {
+        label: "Identifiants dans le Trousseau macOS".into(),
+        found: in_keychain,
+        required: false,
     });
     for marker in CODE_GENERAL_MARKERS {
         out.items.push(CheckItem {
@@ -174,6 +189,18 @@ fn inspect_code(path: &Path, out: &mut SourceInspection) {
     if credentials.is_file() {
         out.level = CheckLevel::Ok;
         out.summary = "Dossier Claude Code valide : identifiants présents.".into();
+        return;
+    }
+
+    #[cfg(target_os = "macos")]
+    if in_keychain || general_found > 0 {
+        out.level = CheckLevel::Warning;
+        out.summary = if in_keychain {
+            "Identifiants stockés dans le Trousseau macOS : reconnexion requise dans le profil (/login). Les réglages seront importés."
+        } else {
+            "Dossier Claude Code reconnu, sans identifiants dans le Trousseau macOS : reconnexion requise dans le profil (/login)."
+        }
+        .into();
         return;
     }
 
@@ -268,6 +295,64 @@ pub(crate) fn singleton_lock_pid(dir: &Path) -> Option<u32> {
 #[cfg(any(unix, test))]
 fn parse_singleton_target(target: &str) -> Option<u32> {
     target.rsplit('-').next()?.parse().ok().filter(|pid| *pid > 0)
+}
+
+/// Claude Code credentials in the macOS Keychain.
+///
+/// Claude Code stores its OAuth token as a generic password, account `$USER`,
+/// service `Claude Code-credentials` when `CLAUDE_CONFIG_DIR` is unset, or
+/// `Claude Code-credentials-<first 8 hex of sha256(CLAUDE_CONFIG_DIR)>` when it
+/// is set (the launcher always sets it for its profiles).
+#[cfg(any(target_os = "macos", test))]
+pub(crate) mod keychain {
+    use std::path::Path;
+
+    const BASE_SERVICE: &str = "Claude Code-credentials";
+
+    /// Keychain service name used by Claude Code for a given `CLAUDE_CONFIG_DIR`.
+    pub(crate) fn service_name(config_dir: Option<&str>) -> String {
+        use sha2::{Digest, Sha256};
+        match config_dir {
+            None => BASE_SERVICE.to_string(),
+            Some(dir) => {
+                let digest = Sha256::digest(dir.as_bytes());
+                let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+                format!("{BASE_SERVICE}-{}", &hex[..8])
+            }
+        }
+    }
+
+    /// Candidate service names for a source folder: the default `~/.claude`
+    /// is normally used without `CLAUDE_CONFIG_DIR`, any other folder with it.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    pub(crate) fn candidate_services(path: &Path, home: Option<&Path>) -> Vec<String> {
+        let mut out = Vec::new();
+        if home.is_some_and(|h| h.join(".claude") == path) {
+            out.push(service_name(None));
+        }
+        out.push(service_name(Some(&path.to_string_lossy())));
+        out
+    }
+
+    /// True when a Claude Code credentials item exists for `path`. Only the
+    /// item attributes are queried (no `-w`), so no secret is read and no
+    /// access prompt is shown.
+    #[cfg(target_os = "macos")]
+    pub(crate) fn has_code_credentials(path: &Path) -> bool {
+        let Some(account) = std::env::var_os("USER") else {
+            return false;
+        };
+        let home = dirs::home_dir();
+        candidate_services(path, home.as_deref()).iter().any(|service| {
+            std::process::Command::new("/usr/bin/security")
+                .args(["find-generic-password", "-s", service, "-a"])
+                .arg(&account)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .is_ok_and(|s| s.success())
+        })
+    }
 }
 
 fn modified_ms(path: &Path) -> Option<u64> {
@@ -367,6 +452,22 @@ mod tests {
         assert_eq!(parse_singleton_target("Mac-Book-Pro.local-4242"), Some(4242));
         assert_eq!(parse_singleton_target("host-0"), None);
         assert_eq!(parse_singleton_target("garbage"), None);
+    }
+
+    #[test]
+    fn keychain_service_names_match_claude_code() {
+        // printf '%s' "/some/dir" | shasum -a 256 | cut -c1-8
+        assert_eq!(keychain::service_name(None), "Claude Code-credentials");
+        assert_eq!(
+            keychain::service_name(Some("/some/dir")),
+            "Claude Code-credentials-e2590a4e"
+        );
+        let home = Path::new("/Users/me");
+        let default = keychain::candidate_services(Path::new("/Users/me/.claude"), Some(home));
+        assert_eq!(default[0], "Claude Code-credentials");
+        assert_eq!(default.len(), 2);
+        let other = keychain::candidate_services(Path::new("/some/dir"), Some(home));
+        assert_eq!(other, vec![keychain::service_name(Some("/some/dir"))]);
     }
 
     #[test]

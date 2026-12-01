@@ -308,7 +308,8 @@ export function App() {
           >
             <span>{errorMsg}</span>
             <div className="flex items-center gap-2 shrink-0">
-              {errorMsg.toLowerCase().includes("claude.exe") && (
+              {(errorMsg.toLowerCase().includes("claude.exe") ||
+                errorMsg.toLowerCase().includes("claude.app")) && (
                 <button
                   type="button"
                   onClick={() => setSettingsOpen(true)}
