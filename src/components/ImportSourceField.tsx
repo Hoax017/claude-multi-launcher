@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { tauriApi } from "../lib/tauriApi";
+import { formatDateTime, useT, type MessageKey } from "../i18n";
 import type { SourceInspection, SourceKind } from "../types/profile";
 
 export interface ImportSourceFieldProps {
@@ -25,13 +26,6 @@ const LEVEL_ICON: Record<SourceInspection["level"], string> = {
   error: "X",
 };
 
-function formatDate(ms: number): string {
-  return new Date(ms).toLocaleString("fr-FR", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
-}
-
 /** Folder input with a browse button and live structure validation. */
 export function ImportSourceField({
   id,
@@ -42,6 +36,7 @@ export function ImportSourceField({
   onChange,
   onInspection,
 }: ImportSourceFieldProps) {
+  const t = useT();
   const [inspection, setInspection] = useState<SourceInspection | null>(null);
   const [checking, setChecking] = useState(false);
   const [recheckNonce, setRecheckNonce] = useState(0);
@@ -82,12 +77,7 @@ export function ImportSourceField({
 
   const closeClaude = async () => {
     const path = value.trim();
-    const ok = window.confirm(
-      "Fermer de force le Claude qui utilise ce dossier ?\n\n" +
-        path +
-        "\n\nLes conversations en cours dans cette instance seront interrompues. " +
-        "Si c'est le Claude que tu utilises en ce moment, il se fermera aussi."
-    );
+    const ok = window.confirm(t("import.confirmClose", { path }));
     if (!ok) return;
     setClosing(true);
     setCloseError(null);
@@ -128,7 +118,7 @@ export function ImportSourceField({
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          placeholder="Aucun dossier (ignoré)"
+          placeholder={t("import.noFolder")}
           className="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 font-mono text-[11px] text-neutral-100 placeholder:text-neutral-500 focus:border-[#D97757] focus:outline-none"
         />
         <button
@@ -136,13 +126,13 @@ export function ImportSourceField({
           onClick={browse}
           className="shrink-0 rounded-lg border border-neutral-700 px-2.5 py-1.5 text-neutral-200 hover:bg-neutral-800 cursor-pointer"
         >
-          Parcourir...
+          {t("common.browse")}
         </button>
         {value && (
           <button
             type="button"
             onClick={() => onChange("")}
-            title="Ne pas importer ce dossier"
+            title={t("import.clear")}
             className="shrink-0 rounded-lg px-2 py-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200 cursor-pointer"
           >
             x
@@ -151,7 +141,7 @@ export function ImportSourceField({
       </div>
 
       {checking && !inspection && (
-        <p className="text-[11px] text-neutral-500">Vérification...</p>
+        <p className="text-[11px] text-neutral-500">{t("import.checking")}</p>
       )}
 
       {inspection && (
@@ -162,11 +152,16 @@ export function ImportSourceField({
             <span className="shrink-0 rounded bg-black/30 px-1 font-mono text-[10px]">
               {LEVEL_ICON[inspection.level]}
             </span>
-            <span>{inspection.summary}</span>
+            <span>
+              {t(`importCheck.${inspection.summary}` as MessageKey)}
+              {inspection.suggestion ? ` ${t("importCheck.betterFound")}` : ""}
+            </span>
           </p>
           {inspection.sessionUpdatedAtMs && (
             <p className="text-[11px] text-neutral-400">
-              Session mise à jour le {formatDate(inspection.sessionUpdatedAtMs)}
+              {t("import.sessionUpdated", {
+                date: formatDateTime(inspection.sessionUpdatedAtMs),
+              })}
             </p>
           )}
           <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px]">
@@ -182,11 +177,14 @@ export function ImportSourceField({
                 }
                 title={
                   item.required
-                    ? "Nécessaire pour reprendre la session"
-                    : "Indice de structure"
+                    ? t("import.requiredItem")
+                    : t("import.hintItem")
                 }
               >
-                {item.found ? "+" : "-"} {item.label}
+                {item.found ? "+" : "-"}{" "}
+                {item.labelKey
+                  ? t(`importCheck.${item.labelKey}` as MessageKey)
+                  : item.label}
                 {item.required ? " *" : ""}
               </li>
             ))}
@@ -199,7 +197,7 @@ export function ImportSourceField({
                 disabled={closing}
                 className="rounded-md bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white hover:bg-red-500 disabled:opacity-50 cursor-pointer"
               >
-                {closing ? "Fermeture..." : "Fermer ce Claude"}
+                {closing ? t("import.closing") : t("import.closeClaude")}
               </button>
             )}
             <button
@@ -207,7 +205,7 @@ export function ImportSourceField({
               onClick={() => setRecheckNonce((n) => n + 1)}
               className="rounded-md border border-current/40 px-2 py-0.5 text-[11px] hover:bg-black/20 cursor-pointer"
             >
-              Revérifier
+              {t("import.recheck")}
             </button>
           </div>
           {closeError && (
@@ -223,7 +221,7 @@ export function ImportSourceField({
                 onClick={() => onChange(inspection.suggestion ?? "")}
                 className="shrink-0 rounded-md bg-neutral-100 px-2 py-0.5 text-[11px] font-semibold text-neutral-900 hover:bg-white cursor-pointer"
               >
-                Utiliser ce dossier
+                {t("import.useFolder")}
               </button>
             </div>
           )}

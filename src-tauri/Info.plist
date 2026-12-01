@@ -3,6 +3,6 @@
 <plist version="1.0">
 <dict>
     <key>NSAppleEventsUsageDescription</key>
-    <string>Claude Launcher pilote Terminal pour ouvrir Claude Code avec le dossier de configuration du profil choisi.</string>
+    <string>Claude Launcher controls Terminal to open Claude Code with the selected profile's configuration folder.</string>
 </dict>
 </plist>

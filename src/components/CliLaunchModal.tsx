@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import type { Profile } from "../types/profile";
 import { BrandMark } from "./BrandMark";
+import { isMac } from "../lib/platform";
+import { useT } from "../i18n";
 
 export function folderName(path: string): string {
   const parts = path.replace(/[\\/]+$/, "").split(/[\\/]/);
@@ -17,6 +19,7 @@ export interface CliLaunchModalProps {
 
 /** Asks which folder to open Claude Code (CLI) in for a profile. */
 export function CliLaunchModal({ profile, busy, onClose, onLaunch }: CliLaunchModalProps) {
+  const t = useT();
   const [dir, setDir] = useState("");
 
   useEffect(() => {
@@ -39,7 +42,7 @@ export function CliLaunchModal({ profile, busy, onClose, onLaunch }: CliLaunchMo
       const picked = await openDialog({
         directory: true,
         multiple: false,
-        title: "Dossier du projet pour Claude Code",
+        title: t("cli.dialogTitle"),
         defaultPath: dir.trim() || undefined,
       });
       if (typeof picked === "string") setDir(picked);
@@ -60,7 +63,7 @@ export function CliLaunchModal({ profile, busy, onClose, onLaunch }: CliLaunchMo
         <div className="flex items-center gap-3 border-b border-neutral-800 pb-3">
           <BrandMark color={profile.badgeColor} size={32} label={profile.name} />
           <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-semibold text-neutral-100">Lancer le CLI</h2>
+            <h2 className="text-sm font-semibold text-neutral-100">{t("cli.title")}</h2>
             <p className="truncate text-[11px] text-neutral-400">{profile.name}</p>
           </div>
           <button
@@ -68,7 +71,7 @@ export function CliLaunchModal({ profile, busy, onClose, onLaunch }: CliLaunchMo
             onClick={onClose}
             className="rounded-lg px-2 py-1 text-xs text-neutral-400 hover:bg-neutral-800 cursor-pointer"
           >
-            Fermer
+            {t("common.close")}
           </button>
         </div>
 
@@ -80,7 +83,7 @@ export function CliLaunchModal({ profile, busy, onClose, onLaunch }: CliLaunchMo
           }}
         >
           <label className="block text-neutral-300" htmlFor="cli-dir">
-            Dossier du projet
+            {t("cli.folder")}
           </label>
           <div className="flex gap-2">
             <input
@@ -88,7 +91,7 @@ export function CliLaunchModal({ profile, busy, onClose, onLaunch }: CliLaunchMo
               autoFocus
               value={dir}
               onChange={(e) => setDir(e.target.value)}
-              placeholder="C:\chemin\vers\mon-projet"
+              placeholder={isMac ? t("cli.placeholderMac") : t("cli.placeholderWin")}
               className="min-w-0 flex-1 rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 font-mono text-[11px] text-neutral-100 placeholder:text-neutral-600 focus:border-[#D97757] focus:outline-none"
             />
             <button
@@ -96,13 +99,13 @@ export function CliLaunchModal({ profile, busy, onClose, onLaunch }: CliLaunchMo
               onClick={browse}
               className="shrink-0 rounded-lg border border-neutral-700 px-2.5 py-1.5 text-neutral-200 hover:bg-neutral-800 cursor-pointer"
             >
-              Parcourir...
+              {t("common.browse")}
             </button>
           </div>
 
           {profile.cliRecentDirs.length > 0 && (
             <div className="space-y-1">
-              <p className="text-[11px] text-neutral-500">Récents</p>
+              <p className="text-[11px] text-neutral-500">{t("cli.recent")}</p>
               <div className="flex flex-wrap gap-1.5">
                 {profile.cliRecentDirs.map((d) => (
                   <button
@@ -124,7 +127,7 @@ export function CliLaunchModal({ profile, busy, onClose, onLaunch }: CliLaunchMo
           )}
 
           <p className="text-[11px] text-neutral-500">
-            Claude Code demande une fois si tu fais confiance au dossier, puis s'en souvient.
+            {t("cli.trustNote")}
           </p>
 
           <div className="flex justify-end gap-2 pt-1">
@@ -133,14 +136,14 @@ export function CliLaunchModal({ profile, busy, onClose, onLaunch }: CliLaunchMo
               onClick={onClose}
               className="rounded-lg px-3 py-1.5 text-neutral-300 hover:bg-neutral-800 cursor-pointer"
             >
-              Annuler
+              {t("common.cancel")}
             </button>
             <button
               type="submit"
               disabled={busy || !dir.trim()}
               className="rounded-lg bg-[#D97757] px-4 py-1.5 font-semibold text-white hover:bg-[#c56748] disabled:opacity-50 cursor-pointer"
             >
-              Lancer le CLI
+              {t("cli.submit")}
             </button>
           </div>
         </form>

@@ -32,16 +32,16 @@ pub struct SyncReport {
 
 #[derive(Debug, Error)]
 pub enum SyncError {
-    #[error("Aucun profil maître n'est sélectionné dans les paramètres.")]
+    #[error("No master profile is selected in Settings.")]
     NoMasterProfile,
 
-    #[error("Le profil maître '{0}' est introuvable.")]
+    #[error("Master profile '{0}' not found.")]
     MasterProfileNotFound(String),
 
-    #[error("Erreur d'entrée/sortie lors de la synchronisation : {0}")]
+    #[error("I/O error during sync: {0}")]
     Io(#[from] std::io::Error),
 
-    #[error("JSON invalide dans '{path}' : {source}")]
+    #[error("Invalid JSON in '{path}': {source}")]
     InvalidJson {
         path: String,
         #[source]

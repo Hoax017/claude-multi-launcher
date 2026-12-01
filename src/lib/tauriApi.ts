@@ -66,6 +66,8 @@ export const tauriApi = {
   syncProfilesConfig: () => invoke<SyncReport>("sync_profiles_config"),
   onProfilesStatusChanged: (handler: () => void): Promise<UnlistenFn> =>
     listen("profiles-status-changed", () => handler()),
+  onSettingsChanged: (handler: (settings: AppSettings) => void): Promise<UnlistenFn> =>
+    listen<AppSettings>("settings-changed", (event) => handler(event.payload)),
   onTrayError: (handler: (message: string) => void): Promise<UnlistenFn> =>
     listen<string>("tray-error", (event) => handler(event.payload)),
 };

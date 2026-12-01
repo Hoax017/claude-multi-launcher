@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { folderName } from "./CliLaunchModal";
+import { useT } from "../i18n";
 
 export interface LaunchSplitButtonProps {
   /** Main button label ("Lancer" or "Afficher"). */
@@ -51,6 +52,7 @@ export function LaunchSplitButton({
   maxRecent = 6,
   onOpenChange,
 }: LaunchSplitButtonProps) {
+  const t = useT();
   const [open, setOpenState] = useState(false);
   const setOpen = (next: boolean | ((v: boolean) => boolean)) => {
     setOpenState((prev) => {
@@ -93,18 +95,18 @@ export function LaunchSplitButton({
         type="button"
         disabled={disabled}
         onClick={onMain}
-        className={`rounded-l-lg pl-3.5 pr-3 ${pad} ${styles.main} disabled:opacity-50 cursor-pointer`}
+        className={`rounded-s-lg ps-3.5 pe-3 ${pad} ${styles.main} disabled:opacity-50 cursor-pointer`}
       >
         {label}
       </button>
       <button
         type="button"
         disabled={disabled}
-        aria-label="Plus d'options de lancement"
+        aria-label={t("launch.moreOptions")}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className={`rounded-r-lg px-1.5 ${pad} ${styles.main} ${styles.divider} disabled:opacity-50 cursor-pointer`}
+        className={`rounded-e-lg px-1.5 ${pad} ${styles.main} ${styles.divider} disabled:opacity-50 cursor-pointer`}
       >
         <svg viewBox="0 0 12 12" className="h-3 w-3" aria-hidden="true">
           <path
@@ -121,27 +123,27 @@ export function LaunchSplitButton({
       {open && (
         <div
           role="menu"
-          className={`absolute right-0 z-30 min-w-56 max-w-72 ${placement === "up" ? "bottom-full mb-1" : "top-full mt-1"} overflow-hidden rounded-lg border border-neutral-700 bg-neutral-900 py-1 text-xs text-neutral-200 shadow-xl`}
+          className={`absolute end-0 z-30 min-w-56 max-w-72 ${placement === "up" ? "bottom-full mb-1" : "top-full mt-1"} overflow-hidden rounded-lg border border-neutral-700 bg-neutral-900 py-1 text-xs text-neutral-200 shadow-xl`}
         >
           {showDesktopEntry && (
             <button
               type="button"
               role="menuitem"
               onClick={() => pick(onMain)}
-              className="block w-full px-3 py-1.5 text-left hover:bg-neutral-800 cursor-pointer"
+              className="block w-full px-3 py-1.5 text-start hover:bg-neutral-800 cursor-pointer"
             >
-              Lancer l'app Desktop
+              {t("launch.desktop")}
             </button>
           )}
           <button
             type="button"
             role="menuitem"
             onClick={() => pick(onPickCliFolder)}
-            className="block w-full px-3 py-1.5 text-left hover:bg-neutral-800 cursor-pointer"
+            className="block w-full px-3 py-1.5 text-start hover:bg-neutral-800 cursor-pointer"
           >
-            Lancer le CLI dans un dossier...
+            {t("launch.cliInFolder")}
             <span className="block text-[10px] text-neutral-500">
-              Claude Code dans un terminal
+              {t("launch.cliInFolderHint")}
             </span>
           </button>
           {recentDirs.slice(0, maxRecent).map((dir) => (
@@ -151,9 +153,9 @@ export function LaunchSplitButton({
               role="menuitem"
               title={dir}
               onClick={() => pick(() => onLaunchCli(dir))}
-              className="block w-full truncate px-3 py-1.5 text-left hover:bg-neutral-800 cursor-pointer"
+              className="block w-full truncate px-3 py-1.5 text-start hover:bg-neutral-800 cursor-pointer"
             >
-              Lancer en CLI <span className="text-[#f0a488]">({folderName(dir)})</span>
+              {t("launch.cliRecent")} <span className="text-[#f0a488]">({folderName(dir)})</span>
             </button>
           ))}
           <div className="my-1 border-t border-neutral-800" />
@@ -161,11 +163,11 @@ export function LaunchSplitButton({
             type="button"
             role="menuitem"
             onClick={() => pick(() => onLaunchCli(null))}
-            className="block w-full px-3 py-1.5 text-left text-neutral-400 hover:bg-neutral-800 cursor-pointer"
+            className="block w-full px-3 py-1.5 text-start text-neutral-400 hover:bg-neutral-800 cursor-pointer"
           >
-            Lancer le CLI (dossier utilisateur)
+            {t("launch.cliHome")}
             <span className="block text-[10px] text-neutral-500">
-              Claude Code y redemande la confiance à chaque fois
+              {t("launch.cliHomeHint")}
             </span>
           </button>
         </div>

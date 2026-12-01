@@ -105,7 +105,7 @@ pub fn hide_popup(app: &AppHandle, from_blur: bool) {
 pub fn resize_popup(app: &AppHandle, height: f64) -> Result<(), String> {
     let window = app
         .get_webview_window(POPUP_LABEL)
-        .ok_or_else(|| "Popup introuvable.".to_string())?;
+        .ok_or_else(|| "Popup not found.".to_string())?;
     let height = height.clamp(120.0, 640.0);
     let before_pos = window.outer_position().map_err(|e| e.to_string())?;
     let before_size = window.outer_size().map_err(|e| e.to_string())?;

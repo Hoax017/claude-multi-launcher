@@ -23,7 +23,7 @@ export const BRAND_PRESETS: readonly BrandPreset[] = [
   },
   {
     id: "bleu",
-    label: "Bleu",
+    label: "Blue",
     bg: "#2563EB",
     back: "#1D4ED8",
     mid: "#93C5FD",
@@ -31,7 +31,7 @@ export const BRAND_PRESETS: readonly BrandPreset[] = [
   },
   {
     id: "emeraude",
-    label: "Émeraude",
+    label: "Emerald",
     bg: "#059669",
     back: "#047857",
     mid: "#6EE7B7",
@@ -47,7 +47,7 @@ export const BRAND_PRESETS: readonly BrandPreset[] = [
   },
   {
     id: "ambre",
-    label: "Ambre",
+    label: "Amber",
     bg: "#D97706",
     back: "#B45309",
     mid: "#FCD34D",
@@ -55,7 +55,7 @@ export const BRAND_PRESETS: readonly BrandPreset[] = [
   },
   {
     id: "ardoise",
-    label: "Ardoise",
+    label: "Slate",
     bg: "#18181B",
     back: "#3F3F46",
     mid: "#A1A1AA",

@@ -24,16 +24,17 @@ export interface EnvVarSpec {
   default?: string;
 }
 
-export const ENV_CATEGORY_LABELS: Record<EnvVarCategory, string> = {
-  auth: "Authentification et fournisseurs",
-  models: "Modèles et raisonnement",
-  disable: "Désactiver des fonctions",
-  network: "Réseau, proxy et délais",
-  cache: "Cache de prompts",
-  mcp: "Serveurs MCP",
-  telemetry: "Télémétrie et traces",
-  other: "Autres réglages",
-};
+// Display order of the categories. Labels live in src/i18n (`env.cat.<id>`).
+export const ENV_CATEGORIES: EnvVarCategory[] = [
+  "auth",
+  "models",
+  "disable",
+  "network",
+  "cache",
+  "mcp",
+  "telemetry",
+  "other",
+];
 
 export const ENV_CATALOG: EnvVarSpec[] = [
   {

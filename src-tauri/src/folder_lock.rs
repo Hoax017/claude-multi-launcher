@@ -70,7 +70,7 @@ mod imp {
             let mut key = [0u16; CCH_RM_SESSION_KEY as usize + 1];
             let rc = RmStartSession(&mut session, 0, key.as_mut_ptr());
             if rc != 0 {
-                return Err(format!("RmStartSession a échoué (code {rc})."));
+                return Err(format!("RmStartSession failed (code {rc})."));
             }
 
             let result = (|| {
@@ -84,7 +84,7 @@ mod imp {
                     std::ptr::null(),
                 );
                 if rc != 0 {
-                    return Err(format!("RmRegisterResources a échoué (code {rc})."));
+                    return Err(format!("RmRegisterResources failed (code {rc})."));
                 }
 
                 let mut needed = 0u32;
@@ -104,7 +104,7 @@ mod imp {
                         break;
                     }
                     if rc != ERROR_MORE_DATA {
-                        return Err(format!("RmGetList a échoué (code {rc})."));
+                        return Err(format!("RmGetList failed (code {rc})."));
                     }
                     infos = vec![std::mem::zeroed(); needed as usize];
                 }
@@ -187,7 +187,7 @@ mod imp {
 
         if roots.is_empty() {
             return Err(
-                "Le dossier est verrouillé par un programme qui n'est pas Claude : fermez-le manuellement."
+                "The folder is locked by a program that is not Claude: close it manually."
                     .into(),
             );
         }
@@ -197,9 +197,9 @@ mod imp {
                 .args(["/PID", &root.to_string(), "/T", "/F"])
                 .creation_flags(CREATE_NO_WINDOW)
                 .status()
-                .map_err(|e| format!("Impossible de lancer taskkill : {e}"))?;
+                .map_err(|e| format!("Could not run taskkill: {e}"))?;
             if !status.success() {
-                return Err(format!("taskkill a échoué pour le processus {root}."));
+                return Err(format!("taskkill failed for process {root}."));
             }
         }
         Ok(roots.len())
@@ -223,7 +223,7 @@ mod imp {
             return Ok(0);
         }
         if pid == std::process::id() {
-            return Err("Le dossier est utilisé par le lanceur lui-même.".into());
+            return Err("The folder is used by the launcher itself.".into());
         }
 
         let mut sys = System::new().map_err(|e| e.to_string())?;
@@ -239,7 +239,7 @@ mod imp {
             .unwrap_or_default();
         if !name.contains("claude") || name.contains("launcher") {
             return Err(
-                "Le dossier est verrouillé par un programme qui n'est pas Claude : fermez-le manuellement."
+                "The folder is locked by a program that is not Claude: close it manually."
                     .into(),
             );
         }
@@ -247,7 +247,7 @@ mod imp {
         let pid_t = libc::pid_t::try_from(pid).map_err(|e| e.to_string())?;
         if unsafe { libc::kill(pid_t, libc::SIGTERM) } != 0 {
             return Err(format!(
-                "Impossible d'arrêter le processus {pid} : {}",
+                "Could not stop process {pid}: {}",
                 std::io::Error::last_os_error()
             ));
         }

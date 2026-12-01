@@ -44,6 +44,8 @@ export interface AppSettings {
   launchAtStartup: boolean;
   masterProfileId: string | null;
   syncOptions: SyncSettings;
+  /** UI language code (see src/i18n). */
+  language: string;
 }
 
 export interface AppPaths {
@@ -101,6 +103,8 @@ export type CheckLevel = "ok" | "warning" | "error";
 
 export interface CheckItem {
   label: string;
+  /** Translation key (`importCheck.<key>`) when the label is words, not a file name. */
+  labelKey?: string;
   found: boolean;
   required: boolean;
 }
@@ -109,6 +113,7 @@ export interface SourceInspection {
   kind: SourceKind;
   path: string;
   level: CheckLevel;
+  /** Verdict code, translated as `importCheck.<summary>`. */
   summary: string;
   items: CheckItem[];
   suggestion: string | null;

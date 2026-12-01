@@ -1,5 +1,6 @@
 pub mod account;
 pub mod folder_lock;
+pub mod i18n;
 pub mod import_check;
 pub mod launcher;
 pub mod process_scan;
@@ -31,7 +32,7 @@ fn lock_store<'a>(state: &'a State<'_, AppState>) -> Result<MutexGuard<'a, Profi
     state
         .store
         .lock()
-        .map_err(|_| "Erreur interne : verrou du magasin de profils corrompu.".to_string())
+        .map_err(|_| "Internal error: profile store lock poisoned.".to_string())
 }
 
 fn lock_tracker<'a>(
@@ -40,7 +41,7 @@ fn lock_tracker<'a>(
     state
         .tracker
         .lock()
-        .map_err(|_| "Erreur interne : verrou du suivi de processus corrompu.".to_string())
+        .map_err(|_| "Internal error: process tracker lock poisoned.".to_string())
 }
 
 #[tauri::command]
@@ -103,7 +104,7 @@ fn delete_profile(
         let mut tracker = lock_tracker(&state)?;
         if matches!(tracker.status(&id), ProfileStatus::Running { .. }) {
             return Err(
-                "Impossible de supprimer un profil actif. ArrÃªtez d'abord l'instance en cours."
+                "Cannot delete a running profile. Stop its instance first."
                     .to_string(),
             );
         }
@@ -124,15 +125,25 @@ fn get_settings(state: State<'_, AppState>) -> Result<AppSettings, String> {
 
 #[tauri::command]
 fn update_settings(
+    app: AppHandle,
     state: State<'_, AppState>,
     settings: AppSettings,
 ) -> Result<AppSettings, String> {
-    let mut store = lock_store(&state)?;
-    let prev_startup = store.settings().launch_at_startup;
-    let updated = store.update_settings(settings).map_err(|e| e.to_string())?;
-    if updated.launch_at_startup != prev_startup {
-        apply_launch_at_startup(updated.launch_at_startup)?;
+    let (updated, language_changed) = {
+        let mut store = lock_store(&state)?;
+        let prev = store.settings().clone();
+        let updated = store.update_settings(settings).map_err(|e| e.to_string())?;
+        if updated.launch_at_startup != prev.launch_at_startup {
+            apply_launch_at_startup(updated.launch_at_startup)?;
+        }
+        let language_changed = updated.language != prev.language;
+        (updated, language_changed)
+    };
+    if language_changed {
+        // Store lock released above: refresh_tray locks it again.
+        let _ = tray::refresh_tray(&app);
     }
+    let _ = app.emit("settings-changed", &updated);
     Ok(updated)
 }
 
@@ -250,7 +261,7 @@ fn launch_profile_cli(
         let mut store = lock_store(&state)?;
         let profile = store
             .get_profile(&profile_id)
-            .ok_or_else(|| format!("Profil introuvable : {profile_id}"))?;
+            .ok_or_else(|| format!("Profile not found: {profile_id}"))?;
         launcher::launch_cli(profile, cwd.as_deref())?;
         if let Some(dir) = cwd.as_deref() {
             store
@@ -284,7 +295,7 @@ fn get_profile_status(
 ) -> Result<ProfileStatus, String> {
     let store = lock_store(&state)?;
     if store.get_profile(&profile_id).is_none() {
-        return Err(format!("Profil introuvable : {profile_id}"));
+        return Err(format!("Profile not found: {profile_id}"));
     }
     let mut tracker = lock_tracker(&state)?;
     Ok(tracker.status(&profile_id))
@@ -302,7 +313,7 @@ fn switch_to_next_profile(
         tracker.apply_statuses(&mut profiles);
         let last_active = tracker.last_active_profile_id().map(str::to_string);
         let next_id = tray::pick_next_profile_id(&profiles, last_active.as_deref())
-            .ok_or_else(|| "Aucun profil configurÃ© Ã  lancer.".to_string())?;
+            .ok_or_else(|| "No profile configured to launch.".to_string())?;
         sync_target_profile_if_configured(&store, &next_id).map_err(|e| e.to_string())?;
         tracker
             .launch_profile(&store, &next_id)
@@ -343,7 +354,7 @@ fn start_window_icon_loop(app: AppHandle) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    let store = ProfileStore::load_default().expect("Impossible d'initialiser profiles.json");
+    let store = ProfileStore::load_default().expect("Could not initialize profiles.json");
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -397,7 +408,7 @@ pub fn run() {
             sync_profiles_config,
         ])
         .build(tauri::generate_context!())
-        .expect("Erreur lors du dÃ©marrage de Claude Multi-Account Launcher")
+        .expect("Error while starting Claude Multi-Account Launcher")
         .run(|_app, _event| {
             if let tauri::RunEvent::Exit = _event {
                 window_icon::restore_all();

@@ -32,6 +32,9 @@ pub enum CheckLevel {
 #[serde(rename_all = "camelCase")]
 pub struct CheckItem {
     pub label: String,
+    /// Translation key for labels that are words rather than file names.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label_key: Option<String>,
     pub found: bool,
     /// True when this item is needed to carry over the signed-in session.
     pub required: bool,
@@ -44,6 +47,8 @@ pub struct SourceInspection {
     pub kind: SourceKind,
     pub path: PathBuf,
     pub level: CheckLevel,
+    /// Verdict code, translated by the frontend (`importCheck.<code>`).
+    /// A `suggestion` adds the "better folder found" sentence.
     pub summary: String,
     pub items: Vec<CheckItem>,
     /// A folder that looks like a better match, when one was found nearby.
@@ -78,7 +83,7 @@ pub fn inspect_source(path: &Path, kind: SourceKind) -> SourceInspection {
     };
 
     if !path.is_dir() {
-        result.summary = "Ce dossier n'existe pas.".into();
+        result.summary = "notFound".into();
         return result;
     }
 
@@ -102,17 +107,20 @@ fn inspect_desktop(path: &Path, out: &mut SourceInspection) {
             "Cookies (Network/Cookies)"
         }
         .into(),
+        label_key: None,
         found: cookies.is_some(),
         required: true,
     });
     out.items.push(CheckItem {
         label: "Local Storage".into(),
+        label_key: None,
         found: local_storage,
         required: true,
     });
     for marker in DESKTOP_GENERAL_MARKERS {
         out.items.push(CheckItem {
             label: (*marker).into(),
+            label_key: None,
             found: path.join(marker).exists(),
             required: false,
         });
@@ -128,10 +136,10 @@ fn inspect_desktop(path: &Path, out: &mut SourceInspection) {
         out.in_use = desktop_folder_in_use(path, cookies.as_deref());
         if out.in_use {
             out.level = CheckLevel::Error;
-            out.summary = "Dossier valide, mais Claude est ouvert sur ce dossier : fermez-le (y compris dans la zone de notification) puis cliquez sur Revérifier.".into();
+            out.summary = "desktopInUse".into();
         } else {
             out.level = CheckLevel::Ok;
-            out.summary = "Dossier Claude Desktop valide : une session est présente.".into();
+            out.summary = "desktopOk".into();
         }
         return;
     }
@@ -139,19 +147,14 @@ fn inspect_desktop(path: &Path, out: &mut SourceInspection) {
     out.suggestion = suggest_desktop_folder(path);
 
     if path.join(".credentials.json").is_file() {
-        out.summary =
-            "Ce dossier ressemble à un dossier Claude Code (~/.claude), pas à Claude Desktop.".into();
+        out.summary = "desktopLooksLikeCode".into();
     } else if has_redirect_marker(path) {
-        out.summary = "Ce dossier est vide : Claude a déplacé ses données ailleurs.".into();
+        out.summary = "desktopMoved".into();
     } else if general_found > 0 {
         out.level = CheckLevel::Warning;
-        out.summary =
-            "Dossier Claude Desktop reconnu, mais aucune session connectée (cookies absents).".into();
+        out.summary = "desktopNoSession".into();
     } else {
-        out.summary = "Ce dossier ne ressemble pas à un dossier de données Claude Desktop.".into();
-    }
-    if out.suggestion.is_some() {
-        out.summary.push_str(" Un dossier plus probable a été trouvé.");
+        out.summary = "desktopUnknown".into();
     }
 }
 
@@ -161,6 +164,7 @@ fn inspect_code(path: &Path, out: &mut SourceInspection) {
     // `.credentials.json`, so the file is optional there.
     out.items.push(CheckItem {
         label: ".credentials.json".into(),
+        label_key: None,
         found: credentials.is_file(),
         required: cfg!(not(target_os = "macos")),
     });
@@ -168,13 +172,15 @@ fn inspect_code(path: &Path, out: &mut SourceInspection) {
     let in_keychain = keychain::has_code_credentials(path);
     #[cfg(target_os = "macos")]
     out.items.push(CheckItem {
-        label: "Identifiants dans le Trousseau macOS".into(),
+        label: "macOS Keychain credentials".into(),
+        label_key: Some("keychainCredentials".into()),
         found: in_keychain,
         required: false,
     });
     for marker in CODE_GENERAL_MARKERS {
         out.items.push(CheckItem {
             label: (*marker).into(),
+            label_key: None,
             found: path.join(marker).exists(),
             required: false,
         });
@@ -188,7 +194,7 @@ fn inspect_code(path: &Path, out: &mut SourceInspection) {
 
     if credentials.is_file() {
         out.level = CheckLevel::Ok;
-        out.summary = "Dossier Claude Code valide : identifiants présents.".into();
+        out.summary = "codeOk".into();
         return;
     }
 
@@ -196,9 +202,9 @@ fn inspect_code(path: &Path, out: &mut SourceInspection) {
     if in_keychain || general_found > 0 {
         out.level = CheckLevel::Warning;
         out.summary = if in_keychain {
-            "Identifiants stockés dans le Trousseau macOS : reconnexion requise dans le profil (/login). Les réglages seront importés."
+            "codeKeychain"
         } else {
-            "Dossier Claude Code reconnu, sans identifiants dans le Trousseau macOS : reconnexion requise dans le profil (/login)."
+            "codeNoKeychain"
         }
         .into();
         return;
@@ -210,17 +216,12 @@ fn inspect_code(path: &Path, out: &mut SourceInspection) {
     }
 
     if path.join("Local State").exists() {
-        out.summary =
-            "Ce dossier ressemble à un dossier Claude Desktop, pas à Claude Code (~/.claude).".into();
+        out.summary = "codeLooksLikeDesktop".into();
     } else if general_found > 0 {
         out.level = CheckLevel::Warning;
-        out.summary =
-            "Dossier Claude Code reconnu, mais sans identifiants (.credentials.json absent).".into();
+        out.summary = "codeNoCredentials".into();
     } else {
-        out.summary = "Ce dossier ne ressemble pas à un dossier Claude Code.".into();
-    }
-    if out.suggestion.is_some() {
-        out.summary.push_str(" Un dossier plus probable a été trouvé.");
+        out.summary = "codeUnknown".into();
     }
 }
 
@@ -438,13 +439,13 @@ mod tests {
         assert_eq!(inspect_source(&dir, SourceKind::ClaudeCode).level, CheckLevel::Ok);
         let desk = inspect_source(&dir, SourceKind::ClaudeDesktop);
         assert_eq!(desk.level, CheckLevel::Error);
-        assert!(desk.summary.contains("Claude Code"));
+        assert_eq!(desk.summary, "desktopLooksLikeCode");
 
         let desktop_dir = temp_dir("code-wrong");
         make_desktop_session(&desktop_dir);
         let r = inspect_source(&desktop_dir, SourceKind::ClaudeCode);
         assert_eq!(r.level, CheckLevel::Error);
-        assert!(r.summary.contains("Claude Desktop"));
+        assert_eq!(r.summary, "codeLooksLikeDesktop");
     }
 
     #[test]

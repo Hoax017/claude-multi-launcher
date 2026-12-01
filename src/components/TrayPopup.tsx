@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { emit } from "@tauri-apps/api/event";
 import { tauriApi } from "../lib/tauriApi";
+import { setLanguage, useT } from "../i18n";
 import type { Profile } from "../types/profile";
 import { AccountLine } from "./AccountLine";
 import { BrandMark } from "./BrandMark";
@@ -9,6 +10,7 @@ import { UsageBars } from "./UsageBars";
 
 /** Compact launcher shown above the tray icon (left click). */
 export function TrayPopup() {
+  const t = useT();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,6 +30,18 @@ export function TrayPopup() {
     } catch (err) {
       setError(String(err));
     }
+  }, []);
+
+  // Separate webview: follow the language saved in settings.
+  useEffect(() => {
+    void tauriApi
+      .getSettings()
+      .then((s) => setLanguage(s.language))
+      .catch(() => {});
+    const unlisten = tauriApi.onSettingsChanged((s) => setLanguage(s.language));
+    return () => {
+      void unlisten.then((fn) => fn());
+    };
   }, []);
 
   useEffect(() => {
@@ -87,13 +101,13 @@ export function TrayPopup() {
             <p className="text-sm font-semibold leading-tight">Claude Launcher</p>
             <p className="text-[11px] text-neutral-400">
               {runningCount === 0
-                ? "Aucun profil ouvert"
-                : `${runningCount} profil${runningCount > 1 ? "s" : ""} ouvert${runningCount > 1 ? "s" : ""}`}
+                ? t("tray.noneOpen")
+                : t("tray.open", { count: runningCount })}
             </p>
           </div>
           <button
             type="button"
-            title="Fermer"
+            title={t("common.close")}
             onClick={() => void tauriApi.hideTrayPopup()}
             className="rounded-lg px-2 py-1 text-xs text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200 cursor-pointer"
           >
@@ -104,7 +118,7 @@ export function TrayPopup() {
         <ul className="space-y-1 px-2">
           {profiles.length === 0 && (
             <li className="rounded-xl px-3 py-4 text-center text-xs text-neutral-500">
-              Aucun profil. Ouvre le gestionnaire pour en créer un.
+              {t("tray.empty")}
             </li>
           )}
           {profiles.map((profile) => {
@@ -126,9 +140,9 @@ export function TrayPopup() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-[13px] font-medium">{profile.name}</p>
                   <p className={`text-[11px] ${running ? "text-emerald-400" : "text-neutral-500"}`}>
-                    {running ? "Ouvert" : "Fermé"}
+                    {running ? t("status.open") : t("status.closed")}
                     {profile.cliRunning && (
-                      <span className="text-sky-400"> · CLI ouvert</span>
+                      <span className="text-sky-400"> · {t("status.cliOpen")}</span>
                     )}
                   </p>
                   <AccountLine profile={profile} className="text-[11px]" />
@@ -139,7 +153,7 @@ export function TrayPopup() {
                 {running ? (
                   <div className="flex shrink-0 items-center gap-1">
                     <LaunchSplitButton
-                      label="Afficher"
+                      label={t("action.show")}
                       variant="neutral"
                       size="sm"
                       placement="down"
@@ -153,18 +167,18 @@ export function TrayPopup() {
                     />
                     <button
                       type="button"
-                      title="Arrêter"
+                      title={t("action.stop")}
                       disabled={busy}
                       onClick={() => run(profile.id, () => tauriApi.stopProfile(profile.id))}
                       className="rounded-lg px-2 py-1 text-[11px] text-neutral-500 hover:bg-red-950/60 hover:text-red-300 disabled:opacity-50 cursor-pointer"
                     >
-                      Arrêter
+                      {t("action.stop")}
                     </button>
                   </div>
                 ) : (
                   <div className="shrink-0">
                   <LaunchSplitButton
-                    label={busy ? "..." : "Lancer"}
+                    label={busy ? "..." : t("action.launch")}
                     size="sm"
                     placement="down"
                     disabled={busy}
@@ -193,21 +207,21 @@ export function TrayPopup() {
             onClick={() => run("__next", () => tauriApi.switchToNextProfile())}
             className="flex-1 rounded-lg px-2 py-1.5 text-[11px] text-neutral-300 hover:bg-neutral-800 disabled:opacity-40 cursor-pointer"
           >
-            Profil suivant
+            {t("app.nextProfile")}
           </button>
           <button
             type="button"
             onClick={() => void tauriApi.showMainWindow()}
             className="flex-1 rounded-lg px-2 py-1.5 text-[11px] text-neutral-300 hover:bg-neutral-800 cursor-pointer"
           >
-            Gestionnaire
+            {t("tray.manager")}
           </button>
           <button
             type="button"
             onClick={() => void tauriApi.quitApp()}
             className="rounded-lg px-2.5 py-1.5 text-[11px] text-neutral-500 hover:bg-neutral-800 hover:text-red-300 cursor-pointer"
           >
-            Quitter
+            {t("tray.quit")}
           </button>
         </footer>
       </div>
