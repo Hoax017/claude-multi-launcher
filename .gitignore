@@ -30,3 +30,6 @@ Thumbs.db
 !.vscode/extensions.json
 .idea/
 *.local
+
+# Local hand-off notes
+MAC-HANDOFF.md
