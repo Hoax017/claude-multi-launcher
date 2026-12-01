@@ -1,3 +1,4 @@
+pub mod account;
 pub mod folder_lock;
 pub mod i18n;
 pub mod import_check;

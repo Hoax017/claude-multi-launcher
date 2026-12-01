@@ -46,6 +46,12 @@ pub struct Profile {
     /// Latest plan usage recorded by Claude Desktop for this profile.
     #[serde(default)]
     pub usage: Option<crate::usage::PlanUsage>,
+    /// Account signed in to Claude Desktop, read from its local cache.
+    #[serde(default)]
+    pub desktop_account: Option<crate::account::AccountInfo>,
+    /// Account the Claude Code CLI is logged in with.
+    #[serde(default)]
+    pub cli_account: Option<crate::account::AccountInfo>,
     /// Folders the CLI was recently opened in, most recent first.
     #[serde(default)]
     pub cli_recent_dirs: Vec<PathBuf>,
@@ -222,6 +228,8 @@ impl From<PersistedProfile> for Profile {
             status: ProfileStatus::Stopped,
             cli_running: false,
             usage: None,
+            desktop_account: None,
+            cli_account: None,
             cli_recent_dirs: p.cli_recent_dirs,
             env_vars: p.env_vars,
             env_apply_to_desktop: p.env_apply_to_desktop,
@@ -338,6 +346,8 @@ impl ProfileStore {
             status: ProfileStatus::Stopped,
             cli_running: false,
             usage: None,
+            desktop_account: None,
+            cli_account: None,
             cli_recent_dirs: Vec::new(),
             env_vars: BTreeMap::new(),
             env_apply_to_desktop: false,

@@ -4,6 +4,7 @@ use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager};
 
+use crate::account::AccountInfo;
 use crate::i18n::{tray_strings, TrayStrings};
 use crate::profiles::{Profile, ProfileStatus};
 use crate::AppState;
@@ -15,8 +16,16 @@ const MENU_SWITCH_NEXT: &str = "switch-next";
 const MENU_OPEN_WINDOW: &str = "open-window";
 const MENU_QUIT: &str = "quit";
 
-/// Comparable view of what the UI shows: id, name, PID, CLI flag, usage.
-pub type StatusSnapshot = Vec<(String, String, Option<u32>, bool, Option<crate::usage::PlanUsage>)>;
+/// Comparable view of what the UI shows: id, name, PID, CLI flag, usage,
+/// signed-in accounts (Desktop, CLI).
+pub type StatusSnapshot = Vec<(
+    String,
+    String,
+    Option<u32>,
+    bool,
+    Option<crate::usage::PlanUsage>,
+    (Option<AccountInfo>, Option<AccountInfo>),
+)>;
 
 /// Formats a profile row in the System Tray menu with a live status indicator.
 pub fn format_profile_menu_label(profile: &Profile, s: &TrayStrings) -> String {
@@ -90,7 +99,14 @@ pub fn snapshot_profiles(profiles: &[Profile]) -> StatusSnapshot {
                 ProfileStatus::Running { pid } => Some(pid),
                 ProfileStatus::Stopped => None,
             };
-            (p.id.clone(), p.name.clone(), pid, p.cli_running, p.usage)
+            (
+                p.id.clone(),
+                p.name.clone(),
+                pid,
+                p.cli_running,
+                p.usage,
+                (p.desktop_account.clone(), p.cli_account.clone()),
+            )
         })
         .collect()
 }
@@ -381,6 +397,8 @@ mod tests {
             status,
             cli_running: false,
             usage: None,
+            desktop_account: None,
+            cli_account: None,
             cli_recent_dirs: Vec::new(),
             env_vars: Default::default(),
             env_apply_to_desktop: false,

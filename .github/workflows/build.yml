@@ -2,7 +2,8 @@ name: Build
 
 # Builds installers for Windows and macOS.
 # - Manual run (Actions tab > Build > Run workflow): installers are attached as workflow artifacts.
-# - Tag push (e.g. `git tag v0.1.0 && git push --tags`): a draft GitHub Release is created with the installers.
+# - Tag push (e.g. `git tag v0.1.0 && git push --tags`): a GitHub Release is created with the installers,
+#   kept as draft while building, then published (becomes "latest") once every platform is attached.
 on:
   workflow_dispatch:
   push:
@@ -95,6 +96,29 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release upload "${{ github.ref_name }}" (Get-ChildItem portable/*.exe).FullName --clobber
 
+      # Unversioned copies give the website stable links:
+      # https://github.com/<owner>/<repo>/releases/latest/download/Claude-Launcher-windows-setup.exe
+      - name: Attach stable-name Windows installers to release
+        if: matrix.name == 'windows' && startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          New-Item -ItemType Directory -Force stable | Out-Null
+          Copy-Item (Get-ChildItem src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1).FullName stable/Claude-Launcher-windows-setup.exe
+          Copy-Item (Get-ChildItem src-tauri/target/release/bundle/msi/*.msi | Select-Object -First 1).FullName stable/Claude-Launcher-windows.msi
+          Copy-Item (Get-ChildItem portable/*.exe | Select-Object -First 1).FullName stable/Claude-Launcher-windows-portable.exe
+          gh release upload "${{ github.ref_name }}" (Get-ChildItem stable/*).FullName --clobber
+
+      - name: Attach stable-name macOS installer to release
+        if: matrix.name == 'macos-universal' && startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p stable
+          cp "$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg | head -n 1)" stable/Claude-Launcher-macos.dmg
+          gh release upload "${{ github.ref_name }}" stable/Claude-Launcher-macos.dmg --clobber
+
       - name: Upload Windows artifacts
         if: matrix.name == 'windows'
         uses: actions/upload-artifact@v4
@@ -113,3 +137,16 @@ jobs:
           path: |
             src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
             src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
+
+  # Once every platform is attached, publish the draft so it becomes "latest"
+  # and the website download links resolve.
+  publish:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Undraft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release edit "${{ github.ref_name }}" --repo "${{ github.repository }}" --draft=false --latest

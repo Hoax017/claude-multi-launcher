@@ -116,6 +116,7 @@ pub struct ProcessTracker {
     /// Desktop instances found by the last process scan (not started by us).
     scanned: HashMap<String, u32>,
     last_active_profile_id: Option<String>,
+    accounts: crate::account::AccountCache,
 }
 
 impl ProcessTracker {
@@ -169,6 +170,8 @@ impl ProcessTracker {
             };
             profile.cli_running = scan.cli_pid(&profile.id).is_some();
             profile.usage = crate::usage::read_plan_usage(&desktop_user_data_dir(profile));
+            profile.desktop_account = self.accounts.desktop(&desktop_user_data_dir(profile));
+            profile.cli_account = self.accounts.cli(&profile.claude_config_dir);
         }
     }
 

@@ -11,9 +11,18 @@ export interface Profile {
   status: ProfileStatus;
   cliRunning: boolean;
   usage: PlanUsage | null;
+  /** Account signed in to Claude Desktop, read from its local cache. */
+  desktopAccount: AccountInfo | null;
+  /** Account the Claude Code CLI is logged in with. */
+  cliAccount: AccountInfo | null;
   cliRecentDirs: string[];
   envVars: Record<string, string>;
   envApplyToDesktop: boolean;
+}
+
+export interface AccountInfo {
+  email: string;
+  organizationName?: string | null;
 }
 
 export interface PlanUsage {
