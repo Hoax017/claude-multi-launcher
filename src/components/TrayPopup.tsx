@@ -107,7 +107,8 @@ export function TrayPopup() {
           </div>
           <button
             type="button"
-            title={t("common.close")}
+            data-tip={t("common.close")}
+            aria-label={t("common.close")}
             onClick={() => void tauriApi.hideTrayPopup()}
             className="rounded-lg px-2 py-1 text-xs text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200 cursor-pointer"
           >
@@ -167,7 +168,6 @@ export function TrayPopup() {
                     />
                     <button
                       type="button"
-                      title={t("action.stop")}
                       disabled={busy}
                       onClick={() => run(profile.id, () => tauriApi.stopProfile(profile.id))}
                       className="rounded-lg px-2 py-1 text-[11px] text-neutral-500 hover:bg-red-950/60 hover:text-red-300 disabled:opacity-50 cursor-pointer"

@@ -22,25 +22,25 @@ export function TitleBar() {
     >
       {isMac ? (
         <div className="group flex items-center gap-2" dir="ltr">
-          <button type="button" aria-label={t("common.close")} title={t("common.close")} onClick={close} className="traffic bg-[#ff5f57]">
+          <button type="button" aria-label={t("common.close")} data-tip={t("common.close")} onClick={close} className="traffic bg-[#ff5f57]">
             <svg viewBox="0 0 10 10"><path d="M3 3l4 4M7 3l-4 4" /></svg>
           </button>
-          <button type="button" aria-label={t("window.minimize")} title={t("window.minimize")} onClick={minimize} className="traffic bg-[#febc2e]">
+          <button type="button" aria-label={t("window.minimize")} data-tip={t("window.minimize")} onClick={minimize} className="traffic bg-[#febc2e]">
             <svg viewBox="0 0 10 10"><path d="M2.5 5h5" /></svg>
           </button>
-          <button type="button" aria-label={t("window.maximize")} title={t("window.maximize")} onClick={maximize} className="traffic bg-[#28c840]">
+          <button type="button" aria-label={t("window.maximize")} data-tip={t("window.maximize")} onClick={maximize} className="traffic bg-[#28c840]">
             <svg viewBox="0 0 10 10"><path d="M3 3h4v4H3z" /></svg>
           </button>
         </div>
       ) : (
         <div className="ms-auto flex items-center gap-0.5" dir="ltr">
-          <button type="button" aria-label={t("window.minimize")} title={t("window.minimize")} onClick={minimize} className="win-ctl">
+          <button type="button" aria-label={t("window.minimize")} data-tip={t("window.minimize")} onClick={minimize} className="win-ctl">
             <svg viewBox="0 0 12 12"><path d="M2 6h8" /></svg>
           </button>
-          <button type="button" aria-label={t("window.maximize")} title={t("window.maximize")} onClick={maximize} className="win-ctl">
+          <button type="button" aria-label={t("window.maximize")} data-tip={t("window.maximize")} onClick={maximize} className="win-ctl">
             <svg viewBox="0 0 12 12"><rect x="2.5" y="2.5" width="7" height="7" rx="1" /></svg>
           </button>
-          <button type="button" aria-label={t("common.close")} title={t("common.close")} onClick={close} className="win-ctl win-ctl-close">
+          <button type="button" aria-label={t("common.close")} data-tip={t("common.close")} onClick={close} className="win-ctl win-ctl-close">
             <svg viewBox="0 0 12 12"><path d="M3 3l6 6M9 3l-6 6" /></svg>
           </button>
         </div>

@@ -132,7 +132,8 @@ export function ImportSourceField({
           <button
             type="button"
             onClick={() => onChange("")}
-            title={t("import.clear")}
+            data-tip={t("import.clear")}
+            aria-label={t("import.clear")}
             className="shrink-0 rounded-lg px-2 py-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200 cursor-pointer"
           >
             x
@@ -175,7 +176,7 @@ export function ImportSourceField({
                     ? "text-red-400"
                     : "text-neutral-600"
                 }
-                title={
+                data-tip={
                   item.required
                     ? t("import.requiredItem")
                     : t("import.hintItem")

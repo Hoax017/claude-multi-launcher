@@ -69,7 +69,7 @@ export function UsageBars({
   return (
     <div
       className={`flex flex-wrap items-center ${compact ? "gap-x-2 gap-y-0.5" : "gap-x-4 gap-y-1"}`}
-      title={detail}
+      data-tip={detail}
     >
       <Bar label={t("usage.fiveHourShort")} pct={usage.fiveHour} stale={fiveHourStale} compact={compact} />
       <Bar label={t("usage.sevenDayShort")} pct={usage.sevenDay} stale={false} compact={compact} />

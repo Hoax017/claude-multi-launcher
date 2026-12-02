@@ -151,7 +151,7 @@ export function LaunchSplitButton({
               key={dir}
               type="button"
               role="menuitem"
-              title={dir}
+              data-tip={dir}
               onClick={() => pick(() => onLaunchCli(dir))}
               className="block w-full truncate px-3 py-1.5 text-start hover:bg-neutral-800 cursor-pointer"
             >

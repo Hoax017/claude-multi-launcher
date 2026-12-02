@@ -382,10 +382,10 @@ export function SettingsModal({
 
           {appPaths && (
             <div className="rounded-xl border border-neutral-800/80 bg-neutral-950/40 p-3 text-[11px] text-neutral-400 space-y-1 font-mono">
-              <p className="truncate" title={appPaths.configFile}>
+              <p className="truncate" data-tip={appPaths.configFile}>
                 {t("settings.configPath", { path: appPaths.configFile })}
               </p>
-              <p className="truncate" title={appPaths.profilesDir}>
+              <p className="truncate" data-tip={appPaths.profilesDir}>
                 {t("settings.profilesPath", { path: appPaths.profilesDir })}
               </p>
             </div>

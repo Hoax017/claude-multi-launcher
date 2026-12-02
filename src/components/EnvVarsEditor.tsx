@@ -165,7 +165,7 @@ function VarRow({
         <Control spec={spec} value={value} set={set} />
         <button
           type="button"
-          title={t("env.reset")}
+          data-tip={t("env.reset")}
           aria-label={t("env.resetVar", { name: spec.name })}
           onClick={() => set(undefined)}
           className={`h-7 w-7 rounded-md text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200 cursor-pointer ${
@@ -361,7 +361,8 @@ export function EnvVarsEditor({
                 type="button"
                 onClick={() => setVar(name, undefined)}
                 className="h-7 w-7 rounded-md text-neutral-500 hover:bg-neutral-800 hover:text-red-300 cursor-pointer"
-                title={t("common.remove")}
+                data-tip={t("common.remove")}
+                aria-label={t("common.remove")}
               >
                 ×
               </button>

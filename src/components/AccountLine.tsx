@@ -30,12 +30,12 @@ export function AccountLine({
   return (
     <div className={`min-w-0 text-neutral-400 ${className}`}>
       {desktop && (
-        <p className="truncate" title={describe(desktop)}>
+        <p className="truncate" data-tip={describe(desktop)}>
           {desktop.email}
         </p>
       )}
       {showCli && cli && (
-        <p className="truncate" title={describe(cli)}>
+        <p className="truncate" data-tip={describe(cli)}>
           <span className="text-neutral-500">CLI · </span>
           {cli.email}
         </p>

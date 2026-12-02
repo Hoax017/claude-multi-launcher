@@ -111,7 +111,7 @@ export function CliLaunchModal({ profile, busy, onClose, onLaunch }: CliLaunchMo
                   <button
                     key={d}
                     type="button"
-                    title={d}
+                    data-tip={d}
                     onClick={() => setDir(d)}
                     className={`rounded-md border px-2 py-0.5 text-[11px] cursor-pointer ${
                       d === dir

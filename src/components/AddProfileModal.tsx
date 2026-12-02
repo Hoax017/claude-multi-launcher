@@ -193,7 +193,7 @@ export function AddProfileModal({
                     key={preset.id}
                     type="button"
                     onClick={() => setBadgeColor(preset.bg)}
-                    title={t(`color.${preset.id}` as MessageKey)}
+                    data-tip={t(`color.${preset.id}` as MessageKey)}
                     className={`rounded-xl p-1 transition cursor-pointer ${
                       selected
                         ? "ring-2 ring-white ring-offset-2 ring-offset-neutral-900"
