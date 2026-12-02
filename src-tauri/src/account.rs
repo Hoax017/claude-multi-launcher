@@ -2,7 +2,9 @@
 //! Desktop and the Claude Code CLI already keep in clear on disk.
 //!
 //! No network call is made and nothing is decrypted:
-//! - CLI: `<CLAUDE_CONFIG_DIR>/.claude.json`, key `oauthAccount`.
+//! - CLI: `<CLAUDE_CONFIG_DIR>/.claude.json`, key `oauthAccount`, shown only
+//!   while that same config dir holds a CLI credential (`.credentials.json`,
+//!   or the macOS Keychain item for that dir).
 //! - Desktop: the claude.ai IndexedDB (LevelDB) keeps the cached `account`
 //!   record (V8-serialized). Records are matched against
 //!   `config.json`'s `lastKnownAccountUuid`, so a stale record left by a
@@ -168,8 +170,53 @@ fn scan_desktop_account(user_data_dir: &Path, uuid: &str) -> Option<AccountInfo>
         .map(|email| AccountInfo { email, organization_name: None })
 }
 
+/// True when `<CLAUDE_CONFIG_DIR>/.credentials.json` holds a Claude.ai OAuth
+/// token. Only the presence of a token is checked, never its value.
+fn has_credentials_file(claude_config_dir: &Path) -> bool {
+    let Ok(raw) = fs::read_to_string(claude_config_dir.join(".credentials.json")) else {
+        return false;
+    };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&raw) else {
+        return false;
+    };
+    let Some(oauth) = value.get("claudeAiOauth") else {
+        return false;
+    };
+    ["accessToken", "refreshToken"].iter().any(|k| {
+        oauth
+            .get(*k)
+            .and_then(|v| v.as_str())
+            .is_some_and(|s| !s.is_empty())
+    })
+}
+
+/// True when the CLI has a credential for `claude_config_dir`.
+///
+/// `oauthAccount` in `.claude.json` is only cached metadata: it can be left
+/// behind by a sign-out or carried over from another config (for example the
+/// global `~/.claude.json`), so it is never enough on its own.
+fn cli_signed_in(claude_config_dir: &Path) -> bool {
+    if has_credentials_file(claude_config_dir) {
+        return true;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        crate::import_check::keychain::has_code_credentials(claude_config_dir)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        false
+    }
+}
+
 /// Account the Claude Code CLI is logged in with for `claude_config_dir`.
+///
+/// Reads only files inside `claude_config_dir`, and gives nothing when that
+/// config has no CLI credential, even if `.claude.json` names an account.
 pub fn read_cli_account(claude_config_dir: &Path) -> Option<AccountInfo> {
+    if !cli_signed_in(claude_config_dir) {
+        return None;
+    }
     let raw = fs::read_to_string(claude_config_dir.join(".claude.json")).ok()?;
     let value: serde_json::Value = serde_json::from_str(&raw).ok()?;
     let oauth = value.get("oauthAccount")?;
@@ -207,6 +254,7 @@ fn leveldb_fingerprint(user_data_dir: &Path) -> u64 {
 fn cli_fingerprint(claude_config_dir: &Path) -> u64 {
     let mut h = DefaultHasher::new();
     hash_file_meta(&claude_config_dir.join(".claude.json"), &mut h);
+    hash_file_meta(&claude_config_dir.join(".credentials.json"), &mut h);
     h.finish()
 }
 
@@ -404,9 +452,12 @@ mod tests {
         let _ = fs::remove_dir_all(&no_config);
     }
 
+    const CREDENTIALS: &str = r#"{"claudeAiOauth":{"accessToken":"x","refreshToken":"y"}}"#;
+
     #[test]
     fn reads_cli_oauth_account() {
         let dir = temp_dir("cli");
+        fs::write(dir.join(".credentials.json"), CREDENTIALS).unwrap();
         fs::write(
             dir.join(".claude.json"),
             r#"{"numStartups":3,"oauthAccount":{"emailAddress":"dev@example.com","organizationName":"Acme"}}"#,
@@ -432,11 +483,45 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
     }
 
+    /// A profile never signed in to the CLI can still have an `oauthAccount`
+    /// in its `.claude.json` (carried over from another config). Without a
+    /// credential in that same dir, no email is shown.
+    #[test]
+    fn signed_out_cli_shows_nothing() {
+        let dir = temp_dir("cli-signedout");
+        fs::write(
+            dir.join(".claude.json"),
+            r#"{"oauthAccount":{"emailAddress":"other@example.com","organizationName":"Acme"}}"#,
+        )
+        .unwrap();
+        assert_eq!(read_cli_account(&dir), None);
+        let mut cache = AccountCache::default();
+        assert_eq!(cache.cli(&dir), None);
+
+        // A credentials file without a Claude.ai token (MCP only) is not a sign-in.
+        fs::write(dir.join(".credentials.json"), r#"{"mcpOAuth":{}}"#).unwrap();
+        assert_eq!(read_cli_account(&dir), None);
+        fs::write(
+            dir.join(".credentials.json"),
+            r#"{"claudeAiOauth":{"accessToken":"","refreshToken":""}}"#,
+        )
+        .unwrap();
+        assert_eq!(cache.cli(&dir), None);
+
+        fs::write(dir.join(".credentials.json"), CREDENTIALS).unwrap();
+        assert_eq!(cache.cli(&dir).unwrap().email, "other@example.com");
+
+        fs::remove_file(dir.join(".credentials.json")).unwrap();
+        assert_eq!(cache.cli(&dir), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
     #[test]
     fn cache_rereads_after_change() {
         let dir = temp_dir("cache");
         let mut cache = AccountCache::default();
         assert_eq!(cache.cli(&dir), None);
+        fs::write(dir.join(".credentials.json"), CREDENTIALS).unwrap();
         fs::write(
             dir.join(".claude.json"),
             r#"{"oauthAccount":{"emailAddress":"dev@example.com"}}"#,
