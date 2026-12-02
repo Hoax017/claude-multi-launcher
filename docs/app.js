@@ -89,9 +89,11 @@
     });
     // Screenshots live in screenshots/<lang>/; fall back to English when a language has none.
     document.querySelectorAll("img[data-shot]").forEach(function (img) {
-      var fallback = "screenshots/en/" + img.getAttribute("data-shot") + ".png";
+      var fallback = "screenshots/en/" + img.getAttribute("data-shot") + ".webp";
+      var target = "screenshots/" + next + "/" + img.getAttribute("data-shot") + ".webp";
+      if (img.getAttribute("src") === target) return;
       img.onerror = function () { img.onerror = null; img.src = fallback; };
-      img.src = "screenshots/" + next + "/" + img.getAttribute("data-shot") + ".png";
+      img.src = target;
     });
     document.getElementById("lang-select").value = next;
     renderDynamic();

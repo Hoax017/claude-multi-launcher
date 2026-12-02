@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://hoax017.github.io/claude-multi-launcher/sitemap.xml

@@ -5,12 +5,112 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title data-i18n="meta.title">Claude Launcher - every Claude account, for free</title>
   <meta name="description" data-i18n-content="meta.desc" content="Free, open source launcher to run several Claude Desktop and Claude Code accounts side by side on Windows and macOS. Isolated profiles, no subscription." />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+  <meta name="author" content="Hoax017" />
+  <meta name="application-name" content="Claude Launcher" />
+  <link rel="canonical" href="https://hoax017.github.io/claude-multi-launcher/" />
+
+  <!-- Open Graph (Facebook, LinkedIn, Discord, Slack, WhatsApp...) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Claude Launcher" />
+  <meta property="og:url" content="https://hoax017.github.io/claude-multi-launcher/" />
   <meta property="og:title" content="Claude Launcher - every Claude account, for free" />
   <meta property="og:description" content="Several Claude Desktop / Claude Code accounts open at the same time. Free, open source, Windows and macOS." />
-  <meta property="og:image" content="logo.svg" />
+  <meta property="og:image" content="https://hoax017.github.io/claude-multi-launcher/og-image.png" />
+  <meta property="og:image:secure_url" content="https://hoax017.github.io/claude-multi-launcher/og-image.png" />
+  <meta property="og:image:type" content="image/png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Claude Launcher: every Claude account, zero cost. Main window with four isolated profiles." />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="fr_FR" />
+  <meta property="og:locale:alternate" content="es_ES" />
+  <meta property="og:locale:alternate" content="pt_BR" />
+  <meta property="og:locale:alternate" content="zh_CN" />
+  <meta property="og:locale:alternate" content="hi_IN" />
+  <meta property="og:locale:alternate" content="ar_AR" />
+  <meta property="og:locale:alternate" content="bn_IN" />
+  <meta property="og:locale:alternate" content="ru_RU" />
+  <meta property="og:locale:alternate" content="ur_PK" />
+
+  <!-- Twitter / X -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Claude Launcher - every Claude account, for free" />
+  <meta name="twitter:description" content="Several Claude Desktop / Claude Code accounts open at the same time. Free, open source, Windows and macOS." />
+  <meta name="twitter:image" content="https://hoax017.github.io/claude-multi-launcher/og-image.png" />
+  <meta name="twitter:image:alt" content="Claude Launcher: every Claude account, zero cost. Main window with four isolated profiles." />
+
   <meta name="theme-color" content="#0a0a0a" />
+  <meta name="color-scheme" content="dark" />
   <link rel="icon" href="logo.svg" type="image/svg+xml" />
+  <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32" />
+  <link rel="icon" href="favicon.ico" sizes="any" />
+  <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+  <link rel="manifest" href="site.webmanifest" />
+  <link rel="preconnect" href="https://api.github.com" crossorigin />
+  <link rel="preload" as="image" href="screenshots/en/app.webp" type="image/webp" fetchpriority="high" />
   <link rel="stylesheet" href="style.css" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://hoax017.github.io/claude-multi-launcher/#website",
+        "url": "https://hoax017.github.io/claude-multi-launcher/",
+        "name": "Claude Launcher",
+        "inLanguage": ["en", "fr", "es", "pt", "zh", "hi", "ar", "bn", "ru", "ur"]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://hoax017.github.io/claude-multi-launcher/#app",
+        "name": "Claude Launcher",
+        "alternateName": "Claude Multi-Account Launcher",
+        "description": "Free, open source launcher to run several Claude Desktop and Claude Code accounts side by side on Windows and macOS, each in its own isolated profile.",
+        "url": "https://hoax017.github.io/claude-multi-launcher/",
+        "downloadUrl": "https://github.com/Hoax017/claude-multi-launcher/releases/latest",
+        "installUrl": "https://github.com/Hoax017/claude-multi-launcher/releases/latest",
+        "applicationCategory": "DeveloperApplication",
+        "applicationSubCategory": "Productivity",
+        "operatingSystem": "Windows 10, Windows 11, macOS",
+        "isAccessibleForFree": true,
+        "image": "https://hoax017.github.io/claude-multi-launcher/og-image.png",
+        "screenshot": [
+          "https://hoax017.github.io/claude-multi-launcher/screenshots/en/app.webp",
+          "https://hoax017.github.io/claude-multi-launcher/screenshots/en/tray.webp"
+        ],
+        "featureList": [
+          "Several Claude Desktop accounts open at the same time",
+          "Claude Code CLI per profile through CLAUDE_CONFIG_DIR",
+          "5-hour and 7-day usage for every profile",
+          "System tray and menu bar launcher",
+          "Import an existing signed-in account",
+          "Shared CLAUDE.md, MCP servers, skills and commands",
+          "Environment variables per profile",
+          "No telemetry, nothing leaves your computer"
+        ],
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": { "@type": "Person", "name": "Hoax017", "url": "https://github.com/Hoax017" },
+        "codeRepository": "https://github.com/Hoax017/claude-multi-launcher"
+      },
+      {
+        "@type": "FAQPage",
+        "@id": "https://hoax017.github.io/claude-multi-launcher/#faq",
+        "mainEntity": [
+          { "@type": "Question", "name": "Is it really free?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. No price, no subscription, no hidden paid version. The project is open source and will stay that way." } },
+          { "@type": "Question", "name": "Are these the real Claude apps?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Claude Launcher replaces nothing: it launches the official Claude Desktop app and Claude Code CLI you already have installed, with a different data folder per profile." } },
+          { "@type": "Question", "name": "Can I keep two accounts open at the same time?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Each profile runs in its own instance with its own login. You switch between them like between two apps." } },
+          { "@type": "Question", "name": "Does this comply with Anthropic's terms?", "acceptedAnswer": { "@type": "Answer", "text": "The app runs no proxy and intercepts no token. It only launches the official binary with environment variables (CLAUDE_CONFIG_DIR, data folder) specific to each profile. Each account must of course be yours and follow its plan's terms." } },
+          { "@type": "Question", "name": "Does anything leave my machine?", "acceptedAnswer": { "@type": "Answer", "text": "No. No account, no telemetry, no server. Usage is read from files Claude Desktop writes locally. The only request the app makes is an update check on GitHub's public releases: it sends nothing about you and can be turned off in Settings." } },
+          { "@type": "Question", "name": "macOS says the app is damaged or can't be opened.", "acceptedAnswer": { "@type": "Answer", "text": "The app is not signed by Apple yet. Open System Settings > Privacy & Security, scroll down to the Security section and click Open Anyway next to Claude Launcher, then confirm. If the button does not show up, run xattr -cr \"/Applications/Claude Launcher.app\" in Terminal, then open the app again." } },
+          { "@type": "Question", "name": "What about Linux?", "acceptedAnswer": { "@type": "Answer", "text": "The code is designed for it, but no Linux build is published yet. You can build from source with pnpm tauri build." } },
+          { "@type": "Question", "name": "How can I contribute?", "acceptedAnswer": { "@type": "Answer", "text": "Issues and pull requests are welcome on GitHub at https://github.com/Hoax017/claude-multi-launcher." } }
+        ]
+      }
+    ]
+  }
+  </script>
   <script>
     // Apply the saved or browser language before first paint to avoid a flash of English.
     (function () {
@@ -92,7 +192,7 @@
         </ul>
 
         <div class="mock-wrap">
-          <img class="shot shot-app" data-shot="app" src="screenshots/en/app.png" width="2000" height="1160" alt="Claude Launcher main window with four profiles" data-i18n-alt="shot.appAlt" />
+          <img class="shot shot-app" data-shot="app" src="screenshots/en/app.webp" width="2000" height="1160" fetchpriority="high" decoding="async" alt="Claude Launcher main window with four profiles" data-i18n-alt="shot.appAlt" />
         </div>
       </div>
     </section>
@@ -165,7 +265,7 @@
           <h2 data-i18n="tray.title">Every account, <span class="grad">one click away.</span></h2>
           <p data-i18n="tray.text">Open the tray popup to see which profiles are running, how much usage is left on each, and launch or switch in one click, without opening the main window.</p>
         </div>
-        <img class="shot shot-tray" data-shot="tray" src="screenshots/en/tray.png" width="1164" height="860" alt="Tray popup listing profiles with usage" data-i18n-alt="shot.trayAlt" />
+        <img class="shot shot-tray" data-shot="tray" src="screenshots/en/tray.webp" width="1164" height="860" loading="lazy" decoding="async" alt="Tray popup listing profiles with usage" data-i18n-alt="shot.trayAlt" />
       </div>
     </section>
 
