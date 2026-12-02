@@ -35,7 +35,15 @@ html.main-window body {
 
 /* Modal overlays sit above the shell: keep the window's rounded outline. */
 html.main-window .modal-overlay {
-  border-radius: 14px;
+  border-radius: var(--win-radius, 14px);
+}
+
+/* Windows 11 rounds the window itself (8 px, see window_blur.rs) and clips the
+   blur to that shape: the shell follows the same radius, so no blurred sliver
+   shows between the two outlines. */
+html.os-windows .app-shell,
+html.os-windows .modal-overlay {
+  --win-radius: 8px;
 }
 
 .titlebar {

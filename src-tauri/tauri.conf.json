@@ -23,13 +23,7 @@
         "label": "main",
         "decorations": false,
         "transparent": true,
-        "shadow": false,
-        "windowEffects": {
-          "effects": [
-            "acrylic"
-          ],
-          "state": "active"
-        }
+        "shadow": false
       }
     ],
     "security": {

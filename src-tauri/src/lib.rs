@@ -410,8 +410,14 @@ pub fn run() {
             tray::setup_tray(app.handle())?;
             tray_popup::ensure_popup(app.handle())?;
             // The main window is transparent and undecorated. macOS draws the
-            // shadow from the painted (rounded) area; Windows would draw a
-            // square one, so the config keeps it off there.
+            // shadow from the painted (rounded) area; Windows 11 draws it
+            // around the window, which `window_blur::round_corners` asks DWM
+            // to round.
+            #[cfg(windows)]
+            if let Some(main) = app.get_webview_window("main") {
+                window_blur::round_corners(&main);
+                let _ = main.set_shadow(true);
+            }
             #[cfg(target_os = "macos")]
             if let Some(main) = app.get_webview_window("main") {
                 let _ = main.set_shadow(true);
