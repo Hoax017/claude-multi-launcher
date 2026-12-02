@@ -13,6 +13,7 @@
   <a href="https://github.com/Hoax017/claude-multi-launcher/releases"><img src="https://img.shields.io/github/downloads/Hoax017/claude-multi-launcher/total?color=7C3AED" alt="Downloads" /></a>
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-2563EB" alt="Windows and macOS" />
   <img src="https://img.shields.io/badge/price-free-059669" alt="Free" />
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0-D97706" alt="License: GPL-3.0" /></a>
   <a href="https://github.com/Hoax017/claude-multi-launcher/stargazers"><img src="https://img.shields.io/github/stars/Hoax017/claude-multi-launcher?style=social" alt="GitHub stars" /></a>
 </p>
 
@@ -83,6 +84,10 @@ cargo test --manifest-path src-tauri/Cargo.toml
 ```
 
 Issues and pull requests are welcome.
+
+## License
+
+Claude Launcher is free software released under the [GNU General Public License v3.0](LICENSE). You can use, study, share and modify it; modified versions you distribute must stay under the same license.
 
 ---
 
