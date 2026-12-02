@@ -41,6 +41,7 @@ export function SettingsModal({
   const [windowBlur, setWindowBlur] = useState(settings.windowBlur);
   const [windowOpacity, setWindowOpacity] = useState(settings.windowOpacity);
   const [checkUpdates, setCheckUpdates] = useState(settings.checkUpdates);
+  const [liveUsage, setLiveUsage] = useState(settings.liveUsage);
   const [updateStatus, setUpdateStatus] = useState<string | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
 
@@ -57,6 +58,7 @@ export function SettingsModal({
     setWindowBlur(settings.windowBlur);
     setWindowOpacity(settings.windowOpacity);
     setCheckUpdates(settings.checkUpdates);
+    setLiveUsage(settings.liveUsage);
     setUpdateStatus(null);
   }, [open, settings]);
 
@@ -116,6 +118,7 @@ export function SettingsModal({
       windowBlur,
       windowOpacity,
       checkUpdates,
+      liveUsage,
     });
   };
 
@@ -237,6 +240,25 @@ export function SettingsModal({
                 checked={launchAtStartup}
                 onChange={(e) => setLaunchAtStartup(e.target.checked)}
                 className="h-4 w-4 accent-[#D97757]"
+              />
+            </label>
+          </div>
+
+          <div className="rounded-xl border border-neutral-800 bg-neutral-950/60 p-3.5">
+            <label className="flex items-center justify-between gap-3 cursor-pointer">
+              <div>
+                <span className="block text-xs font-medium text-neutral-200">
+                  {t("settings.liveUsage")}
+                </span>
+                <span className="block text-[11px] text-neutral-400">
+                  {t("settings.liveUsageHint")}
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={liveUsage}
+                onChange={(e) => setLiveUsage(e.target.checked)}
+                className="h-4 w-4 shrink-0 accent-[#D97757]"
               />
             </label>
           </div>

@@ -243,4 +243,8 @@ export const zhCN: Messages = {
   "copyConv.cliOnly": "{list} 从未打开过 Code 标签页：请在终端中用 claude --resume 继续。",
   "copyConv.restart": "重新启动 {list} 即可看到。",
   "copyConv.failed": "复制失败：{list}",
+  "settings.liveUsage": "实时用量（Anthropic API）",
+  "settings.liveUsageHint": "每 2 分钟通过 Anthropic，使用各配置文件的 Claude Code (CLI) 登录刷新 5 小时和 7 天用量。仅适用于 CLI 在最近几小时内使用过的配置文件；其他配置文件仍显示 Claude Desktop 的记录（最多延迟 15 分钟）。",
+  "usage.sampledLive": "{date} 来自 Anthropic 的实时数据（{age}）",
+  "usage.resetsAt": " · {date} 重置",
 };

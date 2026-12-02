@@ -31,6 +31,10 @@ export interface PlanUsage {
   /** Percent used in the 7-day window. */
   sevenDay: number;
   sampledAtMs: number;
+  /** True when measured by the live API, false when read from Desktop's file. */
+  live: boolean;
+  fiveHourResetsAtMs: number | null;
+  sevenDayResetsAtMs: number | null;
 }
 
 export interface SyncSettings {
@@ -52,6 +56,8 @@ export interface AppSettings {
   windowOpacity: number;
   /** Check GitHub releases for a newer version at startup and every 24 h. */
   checkUpdates: boolean;
+  /** Opt-in: live plan usage from Anthropic's API with each profile's CLI token. */
+  liveUsage: boolean;
 }
 
 export interface AppPaths {

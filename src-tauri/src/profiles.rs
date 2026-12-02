@@ -93,6 +93,10 @@ pub struct AppSettings {
     /// Check GitHub releases for a newer version at startup and every 24 h.
     #[serde(default = "default_true")]
     pub check_updates: bool,
+    /// Opt-in: refresh plan usage from Anthropic's API with each profile's
+    /// CLI token (see `crate::usage`). Off by default.
+    #[serde(default)]
+    pub live_usage: bool,
 }
 
 fn default_language() -> String {
@@ -129,6 +133,7 @@ impl Default for AppSettings {
             window_blur: DEFAULT_WINDOW_BLUR,
             window_opacity: DEFAULT_WINDOW_OPACITY,
             check_updates: true,
+            live_usage: false,
         }
     }
 }
@@ -1043,6 +1048,7 @@ mod tests {
                 window_blur: 12,
                 window_opacity: 70,
                 check_updates: false,
+                live_usage: false,
             })
             .unwrap();
         assert!(settings.launch_at_startup);

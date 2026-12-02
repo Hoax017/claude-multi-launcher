@@ -182,6 +182,7 @@ fn update_settings(
             apply_launch_at_startup(updated.launch_at_startup)?;
         }
         let language_changed = updated.language != prev.language;
+        usage::set_live_enabled(updated.live_usage);
         (updated, language_changed)
     };
     if language_changed {
@@ -418,6 +419,44 @@ fn sync_profiles_config(state: State<'_, AppState>) -> Result<SyncReport, String
     sync_all_profiles(&store).map_err(|e| e.to_string())
 }
 
+/// Opt-in live plan usage: asks Anthropic's usage endpoint for each profile
+/// with a valid CLI token, every `usage::LIVE_INTERVAL` (see `usage`).
+/// The tray loop notices the new values and refreshes the UI.
+fn start_live_usage_loop(app: AppHandle) {
+    std::thread::spawn(move || {
+        let mut last_fetch: std::collections::HashMap<String, std::time::Instant> =
+            std::collections::HashMap::new();
+        loop {
+            let (enabled, profiles) = {
+                let state = app.state::<AppState>();
+                let Ok(store) = state.store.lock() else {
+                    std::thread::sleep(std::time::Duration::from_secs(5));
+                    continue;
+                };
+                (store.settings().live_usage, store.list_profiles().to_vec())
+            };
+            usage::set_live_enabled(enabled);
+            if !enabled {
+                last_fetch.clear();
+            } else {
+                for profile in &profiles {
+                    let due = last_fetch
+                        .get(&profile.id)
+                        .is_none_or(|t| t.elapsed() >= usage::LIVE_INTERVAL);
+                    if !due {
+                        continue;
+                    }
+                    last_fetch.insert(profile.id.clone(), std::time::Instant::now());
+                    let live = usage::cli_access_token(&profile.claude_config_dir)
+                        .and_then(|token| usage::fetch_live_usage(&token).ok());
+                    usage::store_live(&profile.id, live);
+                }
+            }
+            std::thread::sleep(std::time::Duration::from_secs(5));
+        }
+    });
+}
+
 /// Marks each running Claude Desktop profile with its badge color and name:
 /// window, taskbar and tray icons, window title, tray tooltip
 /// (Windows only, see `window_icon`).
@@ -475,6 +514,7 @@ pub fn run() {
             }
             #[cfg(windows)]
             start_window_icon_loop(app.handle().clone());
+            start_live_usage_loop(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| match event {

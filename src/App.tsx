@@ -44,6 +44,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   windowBlur: DEFAULT_WINDOW_BLUR,
   windowOpacity: DEFAULT_WINDOW_OPACITY,
   checkUpdates: true,
+  liveUsage: false,
 };
 
 export function App() {

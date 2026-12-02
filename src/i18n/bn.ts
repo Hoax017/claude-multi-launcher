@@ -253,4 +253,8 @@ export const bn: Messages = {
   "copyConv.cliOnly": "{list}-এ Code ট্যাব কখনো খোলা হয়নি: টার্মিনালে claude --resume দিয়ে চালিয়ে যান।",
   "copyConv.restart": "দেখতে {list} আবার চালু করুন।",
   "copyConv.failed": "কপি ব্যর্থ: {list}",
+  "settings.liveUsage": "লাইভ ব্যবহার (Anthropic API)",
+  "settings.liveUsageHint": "প্রতিটি প্রোফাইলের Claude Code (CLI) সাইন-ইন দিয়ে প্রতি ২ মিনিটে Anthropic থেকে ৫ ঘণ্টা ও ৭ দিনের ব্যবহার রিফ্রেশ করে। শুধু সেই প্রোফাইলে কাজ করে যার CLI গত কয়েক ঘণ্টায় ব্যবহার হয়েছে; বাকিগুলো Claude Desktop-এর রিডিং দেখায় (১৫ মিনিট পর্যন্ত পুরনো)।",
+  "usage.sampledLive": "{date}-এ Anthropic থেকে লাইভ ({age})",
+  "usage.resetsAt": " · {date}-এ রিসেট",
 };

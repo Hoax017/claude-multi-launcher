@@ -257,6 +257,10 @@ export const en = {
   "copyConv.cliOnly": "On {list}, the Code tab was never opened: resume it in a terminal with claude --resume.",
   "copyConv.restart": "Restart {list} to see it.",
   "copyConv.failed": "Copy failed: {list}",
+  "settings.liveUsage": "Live usage (Anthropic API)",
+  "settings.liveUsageHint": "Refreshes 5h and 7d usage every 2 min from Anthropic, with each profile's Claude Code (CLI) sign-in. Works only for profiles whose CLI was used in the last few hours; the others keep Claude Desktop's reading (up to 15 min old).",
+  "usage.sampledLive": "Live from Anthropic on {date} ({age})",
+  "usage.resetsAt": " · resets {date}",
 };
 
 type EnKey = keyof typeof en;

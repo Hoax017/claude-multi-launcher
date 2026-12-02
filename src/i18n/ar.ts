@@ -265,4 +265,8 @@ export const ar: Messages = {
   "copyConv.cliOnly": "لم تُفتح علامة تبويب Code مطلقًا في {list}: تابعها في الطرفية باستخدام claude --resume.",
   "copyConv.restart": "أعد تشغيل {list} لرؤيتها.",
   "copyConv.failed": "فشل النسخ: {list}",
+  "settings.liveUsage": "الاستخدام المباشر (واجهة Anthropic)",
+  "settings.liveUsageHint": "يحدّث استخدام 5 ساعات و7 أيام كل دقيقتين من Anthropic، باستخدام تسجيل دخول Claude Code (CLI) لكل ملف تعريف. يعمل فقط مع الملفات التي استُخدم CLI فيها خلال الساعات الأخيرة؛ وتبقى الأخرى على قراءة Claude Desktop (بتأخير يصل إلى 15 دقيقة).",
+  "usage.sampledLive": "مباشر من Anthropic في {date} ({age})",
+  "usage.resetsAt": " · إعادة التعيين {date}",
 };

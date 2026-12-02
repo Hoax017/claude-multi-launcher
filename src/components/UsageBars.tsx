@@ -42,7 +42,7 @@ function Bar({
   );
 }
 
-/** 5-hour and 7-day plan usage, as last recorded by Claude Desktop. */
+/** 5-hour and 7-day plan usage, from Claude Desktop's file or the live API. */
 export function UsageBars({
   usage,
   compact = false,
@@ -58,13 +58,22 @@ export function UsageBars({
       </p>
     );
   }
-  const fiveHourStale = Date.now() - usage.sampledAtMs > FIVE_HOURS_MS;
+  const now = Date.now();
+  const fiveHourStale =
+    usage.fiveHourResetsAtMs != null
+      ? usage.fiveHourResetsAtMs < now
+      : now - usage.sampledAtMs > FIVE_HOURS_MS;
   const sampledAt = formatDateTime(usage.sampledAtMs);
+  const resets = (ms: number | null) =>
+    ms != null ? t("usage.resetsAt", { date: formatDateTime(ms) }) : "";
   const detail = [
     t("usage.fiveHourDetail", { pct: usage.fiveHour }) +
-      (fiveHourStale ? t("usage.staleSuffix") : ""),
-    t("usage.weekDetail", { pct: usage.sevenDay }),
-    t("usage.sampled", { date: sampledAt, age: formatAge(usage.sampledAtMs) }),
+      (fiveHourStale ? t("usage.staleSuffix") : resets(usage.fiveHourResetsAtMs)),
+    t("usage.weekDetail", { pct: usage.sevenDay }) + resets(usage.sevenDayResetsAtMs),
+    t(usage.live ? "usage.sampledLive" : "usage.sampled", {
+      date: sampledAt,
+      age: formatAge(usage.sampledAtMs),
+    }),
   ].join("\n");
   return (
     <div

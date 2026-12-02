@@ -256,4 +256,8 @@ export const fr: Messages = {
   "copyConv.cliOnly": "Sur {list}, l'onglet Code n'a jamais été ouvert : reprenez-la dans un terminal avec claude --resume.",
   "copyConv.restart": "Relancez {list} pour la voir.",
   "copyConv.failed": "Échec de la copie : {list}",
+  "settings.liveUsage": "Usage en direct (API Anthropic)",
+  "settings.liveUsageHint": "Rafraîchit l'usage 5 h et 7 j toutes les 2 min auprès d'Anthropic, avec la connexion Claude Code (CLI) de chaque profil. Ne marche que pour les profils dont le CLI a servi ces dernières heures ; les autres gardent le relevé de Claude Desktop (jusqu'à 15 min de retard).",
+  "usage.sampledLive": "En direct d'Anthropic le {date} ({age})",
+  "usage.resetsAt": " · réinitialisation {date}",
 };
