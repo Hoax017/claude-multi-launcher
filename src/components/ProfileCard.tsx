@@ -16,6 +16,7 @@ export interface ProfileCardProps {
   onFocus: (profileId: string) => void;
   onStop: (profileId: string) => void;
   onEdit: (profile: Profile) => void;
+  onCopyConversation: (profile: Profile) => void;
   onDelete: (profileId: string, deleteFiles: boolean) => Promise<void>;
 }
 
@@ -29,6 +30,7 @@ export function ProfileCard({
   onFocus,
   onStop,
   onEdit,
+  onCopyConversation,
   onDelete,
 }: ProfileCardProps) {
   const t = useT();
@@ -143,12 +145,32 @@ export function ProfileCard({
 
           <button
             type="button"
+            data-tip={t("copyConv.action")}
+            disabled={busy}
+            onClick={() => onCopyConversation(profile)}
+            aria-label={t("copyConv.action")}
+            className="rounded-lg border border-neutral-700 p-1.5 text-neutral-300 hover:bg-neutral-800 disabled:opacity-50 cursor-pointer"
+          >
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <rect x="9" y="9" width="13" height="13" rx="2" />
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+            </svg>
+          </button>
+
+          <button
+            type="button"
+            data-tip={isRunning ? t("profile.stopBeforeDelete") : t("profile.deleteThis")}
             disabled={busy || isRunning}
-            title={
-              isRunning
-                ? t("profile.stopBeforeDelete")
-                : t("profile.deleteThis")
-            }
             onClick={() => setConfirmingDelete((prev) => !prev)}
             className="rounded-lg border border-neutral-800 px-2.5 py-1.5 text-xs font-medium text-neutral-400 hover:border-red-500/40 hover:text-red-300 disabled:opacity-40 cursor-pointer"
           >

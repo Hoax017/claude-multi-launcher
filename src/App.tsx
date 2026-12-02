@@ -6,6 +6,7 @@ import {
 import { BrandMark } from "./components/BrandMark";
 import { ProfileCard } from "./components/ProfileCard";
 import { CliLaunchModal, folderName } from "./components/CliLaunchModal";
+import { CopyConversationModal } from "./components/CopyConversationModal";
 import { SettingsModal } from "./components/SettingsModal";
 import { TitleBar } from "./components/TitleBar";
 import {
@@ -65,6 +66,7 @@ export function App() {
   const [modalMode, setModalMode] = useState<ProfileModalMode>("create");
   const [editingProfile, setEditingProfile] = useState<Profile | null>(null);
   const [cliChooserProfile, setCliChooserProfile] = useState<Profile | null>(null);
+  const [copySource, setCopySource] = useState<Profile | null>(null);
 
   // The tray popup asks the main window to show the CLI folder chooser.
   useEffect(() => {
@@ -474,6 +476,7 @@ export function App() {
                 onFocus={handleFocus}
                 onStop={handleStop}
                 onEdit={openEditModal}
+                onCopyConversation={setCopySource}
                 onDelete={handleDelete}
               />
             ))
@@ -498,6 +501,34 @@ export function App() {
         onLaunch={async (profileId, dir) => {
           await handleLaunchCli(profileId, dir);
           setCliChooserProfile(null);
+        }}
+      />
+
+      <CopyConversationModal
+        source={copySource}
+        profiles={profiles}
+        onClose={() => setCopySource(null)}
+        onCopied={(report) => {
+          setCopySource(null);
+          setErrorMsg(
+            report.failed.length > 0
+              ? t("copyConv.failed", {
+                  list: report.failed.map(([name, err]) => `${name}: ${err}`).join(" ; "),
+                })
+              : null
+          );
+          if (report.copied.length === 0) {
+            setNoticeMsg(null);
+            return;
+          }
+          const parts = [t("copyConv.done", { list: report.copied.join(", ") })];
+          if (report.cliOnly.length > 0) {
+            parts.push(t("copyConv.cliOnly", { list: report.cliOnly.join(", ") }));
+          }
+          if (report.restartNeeded.length > 0) {
+            parts.push(t("copyConv.restart", { list: report.restartNeeded.join(", ") }));
+          }
+          setNoticeMsg(parts.join(" "));
         }}
       />
 

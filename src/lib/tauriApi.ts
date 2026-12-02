@@ -3,6 +3,8 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AppPaths,
   AppSettings,
+  ConversationSummary,
+  CopyConversationReport,
   CreateProfileInput,
   ExistingSessionInfo,
   ImportResult,
@@ -64,6 +66,18 @@ export const tauriApi = {
     invoke<boolean>("focus_profile", { profileId }),
   switchToNextProfile: () => invoke<LaunchResult>("switch_to_next_profile"),
   syncProfilesConfig: () => invoke<SyncReport>("sync_profiles_config"),
+  listConversations: (profileId: string) =>
+    invoke<ConversationSummary[]>("list_conversations", { profileId }),
+  copyConversation: (
+    sourceProfileId: string,
+    conversationKey: string,
+    targetProfileIds: string[]
+  ) =>
+    invoke<CopyConversationReport>("copy_conversation", {
+      sourceProfileId,
+      conversationKey,
+      targetProfileIds,
+    }),
   onProfilesStatusChanged: (handler: () => void): Promise<UnlistenFn> =>
     listen("profiles-status-changed", () => handler()),
   onSettingsChanged: (handler: (settings: AppSettings) => void): Promise<UnlistenFn> =>

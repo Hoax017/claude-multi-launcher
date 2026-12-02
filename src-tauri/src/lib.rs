@@ -1,4 +1,5 @@
 pub mod account;
+pub mod conversations;
 pub mod folder_lock;
 pub mod i18n;
 pub mod import_check;
@@ -369,6 +370,49 @@ fn switch_to_next_profile(
 }
 
 #[tauri::command]
+fn list_conversations(
+    state: State<'_, AppState>,
+    profile_id: String,
+) -> Result<Vec<conversations::ConversationSummary>, String> {
+    let profile = {
+        let store = lock_store(&state)?;
+        store
+            .get_profile(&profile_id)
+            .cloned()
+            .ok_or_else(|| format!("Profile not found: {profile_id}"))?
+    };
+    Ok(conversations::list_conversations(&profile))
+}
+
+#[tauri::command]
+fn copy_conversation(
+    state: State<'_, AppState>,
+    source_profile_id: String,
+    conversation_key: String,
+    target_profile_ids: Vec<String>,
+) -> Result<conversations::CopyConversationReport, String> {
+    let (source, mut targets) = {
+        let store = lock_store(&state)?;
+        let source = store
+            .get_profile(&source_profile_id)
+            .cloned()
+            .ok_or_else(|| format!("Profile not found: {source_profile_id}"))?;
+        let targets: Vec<Profile> = store
+            .list_profiles()
+            .iter()
+            .filter(|p| target_profile_ids.contains(&p.id))
+            .cloned()
+            .collect();
+        (source, targets)
+    };
+    if targets.is_empty() {
+        return Err("No target profile selected.".into());
+    }
+    lock_tracker(&state)?.apply_statuses(&mut targets);
+    conversations::copy_conversation(&source, &conversation_key, &targets)
+}
+
+#[tauri::command]
 fn sync_profiles_config(state: State<'_, AppState>) -> Result<SyncReport, String> {
     let store = lock_store(&state)?;
     sync_all_profiles(&store).map_err(|e| e.to_string())
@@ -472,6 +516,8 @@ pub fn run() {
             get_profile_status,
             switch_to_next_profile,
             sync_profiles_config,
+            list_conversations,
+            copy_conversation,
         ])
         .build(tauri::generate_context!())
         .expect("Error while starting Claude Multi-Account Launcher")

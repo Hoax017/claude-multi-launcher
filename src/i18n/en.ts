@@ -238,6 +238,25 @@ export const en = {
   "importCheck.codeUnknown": "This folder does not look like a Claude Code folder.",
   "importCheck.betterFound": "A more likely folder was found.",
   "importCheck.keychainCredentials": "Credentials in the macOS Keychain",
+
+  "copyConv.action": "Copy to another profile",
+  "copyConv.title": "Copy a conversation",
+  "copyConv.from": "From {name}",
+  "copyConv.scopeNote": "Claude Code sessions only (Code tab and terminal). Chat conversations are stored by Anthropic per account and cannot be copied.",
+  "copyConv.search": "Search by title or folder",
+  "copyConv.loading": "Loading conversations...",
+  "copyConv.empty": "No conversation found.",
+  "copyConv.kindDesktop": "Code tab",
+  "copyConv.kindCli": "Terminal",
+  "copyConv.archived": "archived",
+  "copyConv.to": "Copy to",
+  "copyConv.noOtherProfile": "No other profile.",
+  "copyConv.forkNote": "Each profile gets its own copy: later messages are not shared.",
+  "copyConv.submit": "Copy",
+  "copyConv.done": "Conversation copied to {list}.",
+  "copyConv.cliOnly": "On {list}, the Code tab was never opened: resume it in a terminal with claude --resume.",
+  "copyConv.restart": "Restart {list} to see it.",
+  "copyConv.failed": "Copy failed: {list}",
 };
 
 type EnKey = keyof typeof en;

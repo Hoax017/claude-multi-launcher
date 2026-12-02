@@ -104,6 +104,22 @@ export interface SyncReport {
   skillAndCommandFilesCopied: number;
 }
 
+export interface ConversationSummary {
+  key: string;
+  kind: "desktop" | "cli";
+  title: string;
+  cwd: string | null;
+  lastActivityMs: number;
+  archived: boolean;
+}
+
+export interface CopyConversationReport {
+  copied: string[];
+  restartNeeded: string[];
+  cliOnly: string[];
+  failed: [string, string][];
+}
+
 export type SourceKind = "claudeDesktop" | "claudeCode";
 export type CheckLevel = "ok" | "warning" | "error";
 
