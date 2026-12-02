@@ -148,6 +148,36 @@
     })
     .catch(function () {});
 
+  // Reveal blocks as they scroll into view. Without JS or with reduced motion, everything stays visible.
+  var items = document.querySelectorAll(".section-head, .feature, .step, .free-list li, .free-grid > div, .privacy-card, .privacy-grid li, .showcase-grid > *, .platform, .faq details, .final h2, .final .cta-row");
+  items.forEach(function (el) { el.classList.add("reveal"); });
+  if (!("IntersectionObserver" in window) || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    items.forEach(function (el) { el.classList.add("in"); });
+  } else {
+    // Stagger siblings in the same grid.
+    items.forEach(function (el) {
+      var peers = el.parentElement ? el.parentElement.querySelectorAll(":scope > .reveal") : [];
+      var i = Array.prototype.indexOf.call(peers, el);
+      if (i > 0) el.style.setProperty("--d", Math.min(i, 8) * 0.07 + "s");
+    });
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        var el = e.target;
+        io.unobserve(el);
+        // Once shown, drop the reveal classes so hover transitions apply again.
+        el.addEventListener("transitionend", function done(ev) {
+          if (ev.target !== el || ev.propertyName !== "transform") return;
+          el.removeEventListener("transitionend", done);
+          el.classList.remove("reveal", "in");
+          el.style.removeProperty("--d");
+        });
+        el.classList.add("in");
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.12 });
+    items.forEach(function (el) { io.observe(el); });
+  }
+
   var bar = document.getElementById("topbar");
   window.addEventListener("scroll", function () { bar.classList.toggle("scrolled", window.scrollY > 8); }, { passive: true });
 })();

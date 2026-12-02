@@ -114,6 +114,7 @@
   </script>
   <script>
     // Apply the saved or browser language before first paint to avoid a flash of English.
+    document.documentElement.className += " js";
     (function () {
       var supported = ["en", "zh", "hi", "es", "fr", "ar", "bn", "pt", "ru", "ur"];
       var pick = null;
