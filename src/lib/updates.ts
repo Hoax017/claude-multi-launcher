@@ -48,6 +48,9 @@ export async function checkForUpdate(): Promise<{ current: string; update: Updat
   const current = await getVersion();
   const response = await fetch(LATEST_RELEASE_API, {
     headers: { Accept: "application/vnd.github+json" },
+    // GitHub sends max-age=60: skip the WebView's HTTP cache so a release
+    // published moments ago is not hidden behind a stale answer.
+    cache: "no-store",
   });
   if (response.status === 404) return { current, update: null };
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
