@@ -13,6 +13,12 @@ import {
   DEFAULT_WINDOW_BLUR,
   DEFAULT_WINDOW_OPACITY,
 } from "./lib/appearance";
+import {
+  checkForUpdate,
+  openReleaseUrl,
+  UPDATE_CHECK_INTERVAL_MS,
+  type UpdateInfo,
+} from "./lib/updates";
 import { tauriApi } from "./lib/tauriApi";
 import { listen } from "@tauri-apps/api/event";
 import { setLanguage, useT } from "./i18n";
@@ -36,6 +42,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   language: "en",
   windowBlur: DEFAULT_WINDOW_BLUR,
   windowOpacity: DEFAULT_WINDOW_OPACITY,
+  checkUpdates: true,
 };
 
 export function App() {
@@ -71,6 +78,23 @@ export function App() {
     };
   }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+
+  // Update check at startup, then every 24 h while the app keeps running.
+  useEffect(() => {
+    if (loading || !settings.checkUpdates) return;
+    const run = () =>
+      void checkForUpdate()
+        .then(({ update: found }) => {
+          if (found && localStorage.getItem("dismissedUpdate") !== found.version) {
+            setUpdate(found);
+          }
+        })
+        .catch(() => {});
+    run();
+    const timer = window.setInterval(run, UPDATE_CHECK_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [loading, settings.checkUpdates]);
 
   const loadAll = useCallback(async () => {
     try {
@@ -326,6 +350,41 @@ export function App() {
           </div>
         </header>
 
+        {update && (
+          <div
+            role="status"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D97757]/40 bg-[#D97757]/10 px-4 py-3 text-xs text-neutral-100"
+          >
+            <span>{t("update.available", { version: update.version })}</span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => void openReleaseUrl(update.downloadUrl).catch((e) => setErrorMsg(String(e)))}
+                className="rounded-md bg-[#D97757] px-3 py-1.5 font-semibold text-white hover:bg-[#c56748] cursor-pointer"
+              >
+                {t("update.download")}
+              </button>
+              <button
+                type="button"
+                onClick={() => void openReleaseUrl(update.releaseUrl).catch((e) => setErrorMsg(String(e)))}
+                className="rounded-md px-2.5 py-1.5 text-neutral-300 hover:bg-white/10 hover:text-white cursor-pointer"
+              >
+                {t("update.notes")}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  localStorage.setItem("dismissedUpdate", update.version);
+                  setUpdate(null);
+                }}
+                className="rounded-md px-2.5 py-1.5 text-neutral-400 hover:bg-white/10 hover:text-white cursor-pointer"
+              >
+                {t("update.later")}
+              </button>
+            </div>
+          </div>
+        )}
+
         {errorMsg && (
           <div
             role="alert"
@@ -451,6 +510,10 @@ export function App() {
         onClose={() => setSettingsOpen(false)}
         onSave={handleSaveSettings}
         onDetectClaude={() => tauriApi.detectClaudePath()}
+        onUpdateFound={(found) => {
+          localStorage.removeItem("dismissedUpdate");
+          setUpdate(found);
+        }}
       />
     </div>
   );

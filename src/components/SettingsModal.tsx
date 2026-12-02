@@ -2,7 +2,9 @@ import { useEffect, useState, type FormEvent } from "react";
 import { isMac } from "../lib/platform";
 import { LANGUAGES, normalizeLanguage, setLanguage, useT } from "../i18n";
 import type { AppPaths, AppSettings, Profile } from "../types/profile";
+import type { UpdateInfo } from "../lib/updates";
 import { applyAppearance } from "../lib/appearance";
+import { checkForUpdate } from "../lib/updates";
 
 export interface SettingsModalProps {
   open: boolean;
@@ -13,6 +15,7 @@ export interface SettingsModalProps {
   onClose: () => void;
   onSave: (next: AppSettings) => Promise<void>;
   onDetectClaude: () => Promise<string | null>;
+  onUpdateFound: (update: UpdateInfo) => void;
 }
 
 export function SettingsModal({
@@ -24,6 +27,7 @@ export function SettingsModal({
   onClose,
   onSave,
   onDetectClaude,
+  onUpdateFound,
 }: SettingsModalProps) {
   const t = useT();
   const [language, setLanguageChoice] = useState("en");
@@ -36,6 +40,9 @@ export function SettingsModal({
   const [detectHint, setDetectHint] = useState<string | null>(null);
   const [windowBlur, setWindowBlur] = useState(settings.windowBlur);
   const [windowOpacity, setWindowOpacity] = useState(settings.windowOpacity);
+  const [checkUpdates, setCheckUpdates] = useState(settings.checkUpdates);
+  const [updateStatus, setUpdateStatus] = useState<string | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -49,6 +56,8 @@ export function SettingsModal({
     setDetectHint(null);
     setWindowBlur(settings.windowBlur);
     setWindowOpacity(settings.windowOpacity);
+    setCheckUpdates(settings.checkUpdates);
+    setUpdateStatus(null);
   }, [open, settings]);
 
   if (!open) return null;
@@ -57,6 +66,24 @@ export function SettingsModal({
     setLanguage(settings.language);
     applyAppearance(settings.windowBlur, settings.windowOpacity);
     onClose();
+  };
+
+  const handleCheckNow = async () => {
+    setCheckingUpdate(true);
+    setUpdateStatus(null);
+    try {
+      const { current, update } = await checkForUpdate();
+      setUpdateStatus(
+        update
+          ? t("settings.updateFound", { version: update.version })
+          : t("settings.upToDate", { version: current })
+      );
+      if (update) onUpdateFound(update);
+    } catch {
+      setUpdateStatus(t("settings.updateError"));
+    } finally {
+      setCheckingUpdate(false);
+    }
   };
 
   const handleAutoDetect = async () => {
@@ -88,6 +115,7 @@ export function SettingsModal({
       language,
       windowBlur,
       windowOpacity,
+      checkUpdates,
     });
   };
 
@@ -211,6 +239,38 @@ export function SettingsModal({
                 className="h-4 w-4 accent-[#D97757]"
               />
             </label>
+          </div>
+
+          <div className="space-y-2.5 rounded-xl border border-neutral-800 bg-neutral-950/60 p-3.5">
+            <label className="flex items-center justify-between gap-3 cursor-pointer">
+              <div>
+                <span className="block text-xs font-medium text-neutral-200">
+                  {t("settings.checkUpdates")}
+                </span>
+                <span className="block text-[11px] text-neutral-400">
+                  {t("settings.checkUpdatesHint")}
+                </span>
+              </div>
+              <input
+                type="checkbox"
+                checked={checkUpdates}
+                onChange={(e) => setCheckUpdates(e.target.checked)}
+                className="h-4 w-4 accent-[#D97757]"
+              />
+            </label>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                disabled={checkingUpdate}
+                onClick={handleCheckNow}
+                className="rounded-lg border border-neutral-700 px-3 py-1.5 text-xs font-medium text-neutral-200 hover:bg-neutral-800 disabled:opacity-50 shrink-0 cursor-pointer"
+              >
+                {checkingUpdate ? t("settings.checking") : t("settings.checkNow")}
+              </button>
+              {updateStatus && (
+                <span className="text-[11px] text-neutral-400">{updateStatus}</span>
+              )}
+            </div>
           </div>
 
           <div className="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4 space-y-3">

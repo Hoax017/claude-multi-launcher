@@ -46,6 +46,29 @@ fn lock_tracker<'a>(
         .map_err(|_| "Internal error: process tracker lock poisoned.".to_string())
 }
 
+/// Opens a release page or installer of this project in the default browser.
+/// Only links to the project's GitHub releases are accepted.
+#[tauri::command]
+fn open_release_url(url: String) -> Result<(), String> {
+    const ALLOWED: &str = "https://github.com/Hoax017/claude-multi-launcher/releases";
+    if !url.starts_with(ALLOWED) || url.chars().any(|c| c.is_whitespace() || c == '"') {
+        return Err("URL not allowed".into());
+    }
+    #[cfg(target_os = "macos")]
+    let mut command = std::process::Command::new("open");
+    #[cfg(windows)]
+    let mut command = {
+        use std::os::windows::process::CommandExt;
+        let mut c = std::process::Command::new("rundll32");
+        c.args(["url.dll,FileProtocolHandler"]);
+        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        c
+    };
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut command = std::process::Command::new("xdg-open");
+    command.arg(&url).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
 /// Live backdrop blur for the main window (macOS); used by the dev tuning panel.
 #[tauri::command]
 fn set_window_blur(window: tauri::WebviewWindow, radius: i32) {
@@ -418,6 +441,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             set_window_blur,
+            open_release_url,
             get_app_paths,
             list_profiles,
             create_profile,

@@ -90,6 +90,9 @@ pub struct AppSettings {
     /// Opacity of the main window background, in percent.
     #[serde(default = "default_window_opacity")]
     pub window_opacity: u8,
+    /// Check GitHub releases for a newer version at startup and every 24 h.
+    #[serde(default = "default_true")]
+    pub check_updates: bool,
 }
 
 fn default_language() -> String {
@@ -107,6 +110,10 @@ fn default_window_opacity() -> u8 {
     DEFAULT_WINDOW_OPACITY
 }
 
+fn default_true() -> bool {
+    true
+}
+
 impl Default for AppSettings {
     fn default() -> Self {
         Self {
@@ -117,6 +124,7 @@ impl Default for AppSettings {
             language: default_language(),
             window_blur: DEFAULT_WINDOW_BLUR,
             window_opacity: DEFAULT_WINDOW_OPACITY,
+            check_updates: true,
         }
     }
 }
@@ -1030,6 +1038,7 @@ mod tests {
                 language: "fr".into(),
                 window_blur: 12,
                 window_opacity: 70,
+                check_updates: false,
             })
             .unwrap();
         assert!(settings.launch_at_startup);
@@ -1228,5 +1237,6 @@ mod tests {
         let settings: AppSettings = serde_json::from_str(json).unwrap();
         assert_eq!(settings.window_blur, DEFAULT_WINDOW_BLUR);
         assert_eq!(settings.window_opacity, DEFAULT_WINDOW_OPACITY);
+        assert!(settings.check_updates);
     }
 }

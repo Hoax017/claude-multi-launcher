@@ -50,6 +50,8 @@ export interface AppSettings {
   windowBlur: number;
   /** Main window background opacity, in percent. */
   windowOpacity: number;
+  /** Check GitHub releases for a newer version at startup and every 24 h. */
+  checkUpdates: boolean;
 }
 
 export interface AppPaths {
