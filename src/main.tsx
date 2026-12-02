@@ -5,7 +5,7 @@ import App from "./App";
 import { TrayPopup } from "./components/TrayPopup";
 
 const isTrayPopup = new URLSearchParams(window.location.search).get("view") === "tray";
-if (isTrayPopup) document.documentElement.classList.add("tray-popup");
+document.documentElement.classList.add(isTrayPopup ? "tray-popup" : "main-window");
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>{isTrayPopup ? <TrayPopup /> : <App />}</StrictMode>

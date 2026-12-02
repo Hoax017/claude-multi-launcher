@@ -2,6 +2,8 @@ import type { Messages } from "./en";
 
 export const ur: Messages = {
   "common.close": "بند کریں",
+  "window.minimize": "چھوٹا کریں",
+  "window.maximize": "بڑا کریں",
   "common.cancel": "منسوخ کریں",
   "common.save": "محفوظ کریں",
   "common.saving": "محفوظ ہو رہا ہے...",
@@ -40,6 +42,9 @@ export const ur: Messages = {
 
   "settings.title": "عمومی ترتیبات",
   "settings.language": "زبان",
+  "settings.appearance": "ظاہری شکل",
+  "settings.blur": "پس منظر کا دھندلا پن",
+  "settings.opacity": "پس منظر کی غیر شفافیت",
   "settings.exePath": "Claude ایگزیکیوٹیبل کا راستہ (خودکار شناخت کے لیے خالی چھوڑیں)",
   "settings.detect": "تلاش کریں",
   "settings.detected": "ایگزیکیوٹیبل مل گیا: {path}",

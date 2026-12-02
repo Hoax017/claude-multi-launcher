@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { isMac } from "../lib/platform";
 import { LANGUAGES, normalizeLanguage, setLanguage, useT } from "../i18n";
 import type { AppPaths, AppSettings, Profile } from "../types/profile";
+import { applyAppearance } from "../lib/appearance";
 
 export interface SettingsModalProps {
   open: boolean;
@@ -33,6 +34,8 @@ export function SettingsModal({
   const [syncMcpServers, setSyncMcpServers] = useState(false);
   const [syncSkillsAndCommands, setSyncSkillsAndCommands] = useState(false);
   const [detectHint, setDetectHint] = useState<string | null>(null);
+  const [windowBlur, setWindowBlur] = useState(settings.windowBlur);
+  const [windowOpacity, setWindowOpacity] = useState(settings.windowOpacity);
 
   useEffect(() => {
     if (!open) return;
@@ -44,12 +47,15 @@ export function SettingsModal({
     setSyncMcpServers(settings.syncOptions.syncMcpServers);
     setSyncSkillsAndCommands(settings.syncOptions.syncSkillsAndCommands);
     setDetectHint(null);
+    setWindowBlur(settings.windowBlur);
+    setWindowOpacity(settings.windowOpacity);
   }, [open, settings]);
 
   if (!open) return null;
 
   const handleClose = () => {
     setLanguage(settings.language);
+    applyAppearance(settings.windowBlur, settings.windowOpacity);
     onClose();
   };
 
@@ -80,11 +86,13 @@ export function SettingsModal({
         syncSkillsAndCommands,
       },
       language,
+      windowBlur,
+      windowOpacity,
     });
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+    <div className="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
       <div className="w-full max-w-lg rounded-2xl border border-neutral-800 bg-neutral-900 p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-4 border-b border-neutral-800">
           <h2 className="text-base font-semibold text-neutral-100">
@@ -107,22 +115,48 @@ export function SettingsModal({
             >
               {t("settings.language")}
             </label>
-            <select
-              id="ui-language"
-              value={language}
-              onChange={(e) => {
-                // Live preview; saved with the form, reverted on cancel.
-                setLanguageChoice(e.target.value);
-                setLanguage(e.target.value);
-              }}
-              className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-neutral-100 focus:border-[#D97757] focus:outline-none cursor-pointer"
-            >
-              {LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <svg
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+              >
+                <g fill="none" stroke="currentColor" strokeWidth="1.6">
+                  <circle cx="12" cy="12" r="9" />
+                  <path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z" />
+                </g>
+              </svg>
+              <select
+                id="ui-language"
+                value={language}
+                onChange={(e) => {
+                  // Live preview; saved with the form, reverted on cancel.
+                  setLanguageChoice(e.target.value);
+                  setLanguage(e.target.value);
+                }}
+                className="w-full appearance-none rounded-lg border border-neutral-700/80 bg-neutral-950/60 py-2.5 ps-9 pe-9 text-sm text-neutral-100 shadow-inner shadow-black/20 transition-colors hover:border-neutral-500 focus:border-[#D97757] focus:outline-none focus:ring-2 focus:ring-[#D97757]/25 cursor-pointer"
+              >
+                {LANGUAGES.map((l) => (
+                  <option key={l.code} value={l.code} lang={l.code}>
+                    {l.name}
+                  </option>
+                ))}
+              </select>
+              <svg
+                viewBox="0 0 16 16"
+                aria-hidden="true"
+                className="pointer-events-none absolute end-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-400"
+              >
+                <path
+                  d="M4 6l4 4 4-4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </div>
           </div>
 
           <div className="space-y-2">
@@ -200,7 +234,7 @@ export function SettingsModal({
                 id="master-profile"
                 value={masterProfileId}
                 onChange={(e) => setMasterProfileId(e.target.value)}
-                className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-3 py-2 text-xs text-neutral-100 focus:border-[#D97757] focus:outline-none"
+                className="select-field w-full rounded-lg border border-neutral-700/80 bg-neutral-950/60 px-3 py-2.5 text-sm text-neutral-100 transition-colors focus:border-[#D97757] focus:outline-none focus:ring-2 focus:ring-[#D97757]/25"
               >
                 <option value="">{t("settings.masterNone")}</option>
                 {profiles.map((p) => (
@@ -240,6 +274,50 @@ export function SettingsModal({
                 {t("settings.syncSkills")}
               </label>
             </div>
+          </div>
+
+          <div className="space-y-3 rounded-xl border border-neutral-800 bg-neutral-950/40 p-4">
+            <div className="text-xs font-medium text-neutral-300">
+              {t("settings.appearance")}
+            </div>
+            {isMac && (
+              <label className="block space-y-1.5">
+                <span className="flex items-center justify-between text-xs text-neutral-400">
+                  <span>{t("settings.blur")}</span>
+                  <span className="font-mono text-neutral-100">{windowBlur} px</span>
+                </span>
+                <input
+                  type="range"
+                  min={0}
+                  max={60}
+                  value={windowBlur}
+                  onChange={(e) => {
+                    const next = Number(e.target.value);
+                    setWindowBlur(next);
+                    applyAppearance(next, windowOpacity);
+                  }}
+                  className="w-full accent-[#D97757] cursor-pointer"
+                />
+              </label>
+            )}
+            <label className="block space-y-1.5">
+              <span className="flex items-center justify-between text-xs text-neutral-400">
+                <span>{t("settings.opacity")}</span>
+                <span className="font-mono text-neutral-100">{windowOpacity} %</span>
+              </span>
+              <input
+                type="range"
+                min={20}
+                max={100}
+                value={windowOpacity}
+                onChange={(e) => {
+                  const next = Number(e.target.value);
+                  setWindowOpacity(next);
+                  applyAppearance(windowBlur, next);
+                }}
+                className="w-full accent-[#D97757] cursor-pointer"
+              />
+            </label>
           </div>
 
           {appPaths && (

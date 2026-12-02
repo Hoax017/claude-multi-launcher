@@ -58,7 +58,7 @@ export function CliLaunchModal({ profile, busy, onClose, onLaunch }: CliLaunchMo
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+    <div className="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
       <div className="w-full max-w-md rounded-2xl border border-neutral-800 bg-neutral-900 p-5 shadow-2xl">
         <div className="flex items-center gap-3 border-b border-neutral-800 pb-3">
           <BrandMark color={profile.badgeColor} size={32} label={profile.name} />

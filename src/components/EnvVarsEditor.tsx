@@ -100,7 +100,7 @@ function Control({
         <select
           value={value ?? ""}
           onChange={(e) => fromInput(e.target.value)}
-          className={`${fieldCls} cursor-pointer`}
+          className={`${fieldCls} select-field`}
         >
           <option value="">{placeholder}</option>
           {(spec.values ?? []).map((v) => (

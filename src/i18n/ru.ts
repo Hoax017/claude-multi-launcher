@@ -2,6 +2,8 @@ import type { Messages } from "./en";
 
 export const ru: Messages = {
   "common.close": "Закрыть",
+  "window.minimize": "Свернуть",
+  "window.maximize": "Развернуть",
   "common.cancel": "Отмена",
   "common.save": "Сохранить",
   "common.saving": "Сохранение...",
@@ -44,6 +46,9 @@ export const ru: Messages = {
 
   "settings.title": "Общие настройки",
   "settings.language": "Язык",
+  "settings.appearance": "Оформление",
+  "settings.blur": "Размытие фона",
+  "settings.opacity": "Непрозрачность фона",
   "settings.exePath": "Путь к исполняемому файлу Claude (оставьте пустым для автоопределения)",
   "settings.detect": "Найти",
   "settings.detected": "Найден исполняемый файл: {path}",

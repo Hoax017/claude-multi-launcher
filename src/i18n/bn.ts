@@ -2,6 +2,8 @@ import type { Messages } from "./en";
 
 export const bn: Messages = {
   "common.close": "বন্ধ করুন",
+  "window.minimize": "ছোট করুন",
+  "window.maximize": "বড় করুন",
   "common.cancel": "বাতিল",
   "common.save": "সংরক্ষণ করুন",
   "common.saving": "সংরক্ষণ হচ্ছে...",
@@ -40,6 +42,9 @@ export const bn: Messages = {
 
   "settings.title": "সাধারণ সেটিংস",
   "settings.language": "ভাষা",
+  "settings.appearance": "চেহারা",
+  "settings.blur": "পটভূমির ঝাপসা",
+  "settings.opacity": "পটভূমির অস্বচ্ছতা",
   "settings.exePath": "Claude এক্সিকিউটেবলের পাথ (স্বয়ংক্রিয় শনাক্তকরণের জন্য খালি রাখুন)",
   "settings.detect": "শনাক্ত করুন",
   "settings.detected": "এক্সিকিউটেবল পাওয়া গেছে: {path}",

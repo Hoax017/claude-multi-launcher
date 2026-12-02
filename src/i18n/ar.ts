@@ -3,6 +3,8 @@ import type { Messages } from "./en";
 // Plural forms use Intl.PluralRules("ar"): zero, one, two, few, many, other.
 export const ar: Messages = {
   "common.close": "إغلاق",
+  "window.minimize": "تصغير",
+  "window.maximize": "تكبير",
   "common.cancel": "إلغاء",
   "common.save": "حفظ",
   "common.saving": "جارٍ الحفظ...",
@@ -47,6 +49,9 @@ export const ar: Messages = {
 
   "settings.title": "الإعدادات العامة",
   "settings.language": "اللغة",
+  "settings.appearance": "المظهر",
+  "settings.blur": "تمويه الخلفية",
+  "settings.opacity": "عتامة الخلفية",
   "settings.exePath": "مسار الملف التنفيذي لـ Claude (اتركه فارغًا للاكتشاف التلقائي)",
   "settings.detect": "اكتشاف",
   "settings.detected": "تم العثور على الملف التنفيذي: {path}",

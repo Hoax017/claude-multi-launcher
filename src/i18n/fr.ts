@@ -2,6 +2,8 @@ import type { Messages } from "./en";
 
 export const fr: Messages = {
   "common.close": "Fermer",
+  "window.minimize": "Réduire",
+  "window.maximize": "Agrandir",
   "common.cancel": "Annuler",
   "common.save": "Enregistrer",
   "common.saving": "Enregistrement...",
@@ -40,6 +42,9 @@ export const fr: Messages = {
 
   "settings.title": "Paramètres généraux",
   "settings.language": "Langue",
+  "settings.appearance": "Apparence",
+  "settings.blur": "Flou de l'arrière-plan",
+  "settings.opacity": "Opacité du fond",
   "settings.exePath": "Chemin de l'exécutable Claude (laisser vide pour la détection auto)",
   "settings.detect": "Détecter",
   "settings.detected": "Exécutable détecté : {path}",

@@ -84,10 +84,27 @@ pub struct AppSettings {
     /// UI language code (see `crate::i18n::SUPPORTED_LANGUAGES`).
     #[serde(default = "default_language")]
     pub language: String,
+    /// Backdrop blur behind the main window, in points (applied on macOS).
+    #[serde(default = "default_window_blur")]
+    pub window_blur: u8,
+    /// Opacity of the main window background, in percent.
+    #[serde(default = "default_window_opacity")]
+    pub window_opacity: u8,
 }
 
 fn default_language() -> String {
     crate::i18n::DEFAULT_LANGUAGE.to_string()
+}
+
+pub const DEFAULT_WINDOW_BLUR: u8 = 30;
+pub const DEFAULT_WINDOW_OPACITY: u8 = 52;
+
+fn default_window_blur() -> u8 {
+    DEFAULT_WINDOW_BLUR
+}
+
+fn default_window_opacity() -> u8 {
+    DEFAULT_WINDOW_OPACITY
 }
 
 impl Default for AppSettings {
@@ -98,6 +115,8 @@ impl Default for AppSettings {
             master_profile_id: None,
             sync_options: SyncSettings::default(),
             language: default_language(),
+            window_blur: DEFAULT_WINDOW_BLUR,
+            window_opacity: DEFAULT_WINDOW_OPACITY,
         }
     }
 }
@@ -1009,10 +1028,14 @@ mod tests {
                     sync_skills_and_commands: false,
                 },
                 language: "fr".into(),
+                window_blur: 12,
+                window_opacity: 70,
             })
             .unwrap();
         assert!(settings.launch_at_startup);
         assert_eq!(settings.language, "fr");
+        assert_eq!(settings.window_blur, 12);
+        assert_eq!(settings.window_opacity, 70);
 
         // Deleting master profile clears master_profile_id and deletes directory.
         store.delete_profile("pro-1-perso", true).unwrap();
@@ -1197,5 +1220,13 @@ mod tests {
         ));
         assert!(plist.contains("<string>/Applications/A &amp; B.app/Contents/MacOS/claude-multi-launcher</string>"));
         assert!(plist.contains("<key>RunAtLoad</key>"));
+    }
+
+    #[test]
+    fn settings_without_appearance_fields_use_defaults() {
+        let json = r#"{"claudeExecutablePath":null,"launchAtStartup":false,"masterProfileId":null}"#;
+        let settings: AppSettings = serde_json::from_str(json).unwrap();
+        assert_eq!(settings.window_blur, DEFAULT_WINDOW_BLUR);
+        assert_eq!(settings.window_opacity, DEFAULT_WINDOW_OPACITY);
     }
 }

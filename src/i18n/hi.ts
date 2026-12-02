@@ -2,6 +2,8 @@ import type { Messages } from "./en";
 
 export const hi: Messages = {
   "common.close": "बंद करें",
+  "window.minimize": "छोटा करें",
+  "window.maximize": "बड़ा करें",
   "common.cancel": "रद्द करें",
   "common.save": "सहेजें",
   "common.saving": "सहेजा जा रहा है...",
@@ -40,6 +42,9 @@ export const hi: Messages = {
 
   "settings.title": "सामान्य सेटिंग्स",
   "settings.language": "भाषा",
+  "settings.appearance": "रूप-रंग",
+  "settings.blur": "बैकग्राउंड धुंधलापन",
+  "settings.opacity": "बैकग्राउंड अपारदर्शिता",
   "settings.exePath": "Claude एक्ज़ीक्यूटेबल का पाथ (अपने-आप पहचान के लिए खाली छोड़ें)",
   "settings.detect": "पहचानें",
   "settings.detected": "एक्ज़ीक्यूटेबल मिला: {path}",

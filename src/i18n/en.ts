@@ -5,6 +5,8 @@
 
 export const en = {
   "common.close": "Close",
+  "window.minimize": "Minimize",
+  "window.maximize": "Maximize",
   "common.cancel": "Cancel",
   "common.save": "Save",
   "common.saving": "Saving...",
@@ -43,6 +45,9 @@ export const en = {
 
   "settings.title": "General settings",
   "settings.language": "Language",
+  "settings.appearance": "Appearance",
+  "settings.blur": "Background blur",
+  "settings.opacity": "Background opacity",
   "settings.exePath": "Claude executable path (leave empty to auto-detect)",
   "settings.detect": "Detect",
   "settings.detected": "Executable detected: {path}",

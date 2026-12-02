@@ -46,6 +46,10 @@ export interface AppSettings {
   syncOptions: SyncSettings;
   /** UI language code (see src/i18n). */
   language: string;
+  /** Desktop blur behind the main window, in points (macOS). */
+  windowBlur: number;
+  /** Main window background opacity, in percent. */
+  windowOpacity: number;
 }
 
 export interface AppPaths {

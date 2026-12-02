@@ -2,6 +2,8 @@ import type { Messages } from "./en";
 
 export const zhCN: Messages = {
   "common.close": "关闭",
+  "window.minimize": "最小化",
+  "window.maximize": "最大化",
   "common.cancel": "取消",
   "common.save": "保存",
   "common.saving": "正在保存...",
@@ -39,6 +41,9 @@ export const zhCN: Messages = {
 
   "settings.title": "常规设置",
   "settings.language": "语言",
+  "settings.appearance": "外观",
+  "settings.blur": "背景模糊",
+  "settings.opacity": "背景不透明度",
   "settings.exePath": "Claude 可执行文件路径（留空则自动检测）",
   "settings.detect": "检测",
   "settings.detected": "已检测到可执行文件：{path}",

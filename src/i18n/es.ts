@@ -2,6 +2,8 @@ import type { Messages } from "./en";
 
 export const es: Messages = {
   "common.close": "Cerrar",
+  "window.minimize": "Minimizar",
+  "window.maximize": "Maximizar",
   "common.cancel": "Cancelar",
   "common.save": "Guardar",
   "common.saving": "Guardando...",
@@ -40,6 +42,9 @@ export const es: Messages = {
 
   "settings.title": "Ajustes generales",
   "settings.language": "Idioma",
+  "settings.appearance": "Apariencia",
+  "settings.blur": "Desenfoque del fondo",
+  "settings.opacity": "Opacidad del fondo",
   "settings.exePath": "Ruta del ejecutable de Claude (déjala vacía para detectarla automáticamente)",
   "settings.detect": "Detectar",
   "settings.detected": "Ejecutable detectado: {path}",

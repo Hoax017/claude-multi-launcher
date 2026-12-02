@@ -10,6 +10,7 @@ pub mod tray;
 pub mod tray_popup;
 pub mod usage;
 pub mod profile_bundle;
+pub mod window_blur;
 pub mod window_icon;
 
 use std::path::PathBuf;
@@ -43,6 +44,18 @@ fn lock_tracker<'a>(
         .tracker
         .lock()
         .map_err(|_| "Internal error: process tracker lock poisoned.".to_string())
+}
+
+/// Live backdrop blur for the main window (macOS); used by the dev tuning panel.
+#[tauri::command]
+fn set_window_blur(window: tauri::WebviewWindow, radius: i32) {
+    #[cfg(target_os = "macos")]
+    {
+        let target = window.clone();
+        let _ = window.run_on_main_thread(move || window_blur::apply(&target, radius.clamp(0, 100)));
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (window, radius);
 }
 
 #[tauri::command]
@@ -373,6 +386,20 @@ pub fn run() {
         .setup(|app| {
             tray::setup_tray(app.handle())?;
             tray_popup::ensure_popup(app.handle())?;
+            // The main window is transparent and undecorated. macOS draws the
+            // shadow from the painted (rounded) area; Windows would draw a
+            // square one, so the config keeps it off there.
+            #[cfg(target_os = "macos")]
+            if let Some(main) = app.get_webview_window("main") {
+                let _ = main.set_shadow(true);
+                let blur = app
+                    .state::<AppState>()
+                    .store
+                    .lock()
+                    .map(|store| store.settings().window_blur)
+                    .unwrap_or(profiles::DEFAULT_WINDOW_BLUR);
+                window_blur::apply(&main, i32::from(blur));
+            }
             #[cfg(windows)]
             start_window_icon_loop(app.handle().clone());
             Ok(())
@@ -390,6 +417,7 @@ pub fn run() {
             _ => {}
         })
         .invoke_handler(tauri::generate_handler![
+            set_window_blur,
             get_app_paths,
             list_profiles,
             create_profile,

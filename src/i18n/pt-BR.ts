@@ -2,6 +2,8 @@ import type { Messages } from "./en";
 
 export const ptBR: Messages = {
   "common.close": "Fechar",
+  "window.minimize": "Minimizar",
+  "window.maximize": "Maximizar",
   "common.cancel": "Cancelar",
   "common.save": "Salvar",
   "common.saving": "Salvando...",
@@ -40,6 +42,9 @@ export const ptBR: Messages = {
 
   "settings.title": "Configurações gerais",
   "settings.language": "Idioma",
+  "settings.appearance": "Aparência",
+  "settings.blur": "Desfoque do plano de fundo",
+  "settings.opacity": "Opacidade do fundo",
   "settings.exePath": "Caminho do executável do Claude (deixe vazio para detectar automaticamente)",
   "settings.detect": "Detectar",
   "settings.detected": "Executável detectado: {path}",

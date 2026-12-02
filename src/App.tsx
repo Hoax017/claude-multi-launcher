@@ -7,6 +7,12 @@ import { BrandMark } from "./components/BrandMark";
 import { ProfileCard } from "./components/ProfileCard";
 import { CliLaunchModal, folderName } from "./components/CliLaunchModal";
 import { SettingsModal } from "./components/SettingsModal";
+import { TitleBar } from "./components/TitleBar";
+import {
+  applyAppearance,
+  DEFAULT_WINDOW_BLUR,
+  DEFAULT_WINDOW_OPACITY,
+} from "./lib/appearance";
 import { tauriApi } from "./lib/tauriApi";
 import { listen } from "@tauri-apps/api/event";
 import { setLanguage, useT } from "./i18n";
@@ -28,12 +34,17 @@ const DEFAULT_SETTINGS: AppSettings = {
     syncSkillsAndCommands: false,
   },
   language: "en",
+  windowBlur: DEFAULT_WINDOW_BLUR,
+  windowOpacity: DEFAULT_WINDOW_OPACITY,
 };
 
 export function App() {
   const t = useT();
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
+  useEffect(() => {
+    applyAppearance(settings.windowBlur, settings.windowOpacity);
+  }, [settings.windowBlur, settings.windowOpacity]);
   const [appPaths, setAppPaths] = useState<AppPaths | null>(null);
   const [existingSession, setExistingSession] =
     useState<ExistingSessionInfo | null>(null);
@@ -263,7 +274,8 @@ export function App() {
   ).length;
 
   return (
-    <div className="min-h-screen bg-neutral-950 text-neutral-100">
+    <div className="app-shell text-neutral-100">
+      <TitleBar />
       <div className="mx-auto max-w-4xl px-5 py-6 space-y-6">
         <header className="flex flex-col gap-4 border-b border-neutral-800/80 pb-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3.5">
