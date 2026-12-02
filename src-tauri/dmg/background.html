@@ -1,0 +1,66 @@
+<!doctype html>
+<!--
+  Source of the DMG window background (660x400).
+  Rendered to background.png (2x, 144 dpi) with headless Chrome.
+  App icon sits at (180, 190), Applications folder at (480, 190).
+-->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; width: 660px; height: 400px; overflow: hidden; }
+  body {
+    position: relative;
+    font-family: -apple-system, "SF Pro Display", "Helvetica Neue", sans-serif;
+    background:
+      radial-gradient(420px 260px at 8% 105%, rgba(5,150,105,.16), transparent 70%),
+      radial-gradient(420px 260px at 35% 110%, rgba(37,99,235,.14), transparent 70%),
+      radial-gradient(420px 260px at 65% -10%, rgba(124,58,237,.12), transparent 70%),
+      radial-gradient(420px 260px at 98% -5%, rgba(217,119,87,.20), transparent 70%),
+      linear-gradient(180deg, #FBF8F4 0%, #F4EFE8 100%);
+  }
+  .title {
+    position: absolute; top: 34px; left: 0; right: 0; text-align: center;
+    font-size: 22px; font-weight: 700; letter-spacing: -.3px; color: #2A2420;
+  }
+  .title b {
+    background: linear-gradient(90deg, #2563EB, #7C3AED 45%, #D97757);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .sub {
+    position: absolute; top: 68px; left: 0; right: 0; text-align: center;
+    font-size: 13px; color: #7A6F66;
+  }
+  /* soft wells under the two icons */
+  .well {
+    position: absolute; top: 112px; width: 156px; height: 156px; border-radius: 36px;
+    background: rgba(255,255,255,.38);
+    box-shadow: 0 1px 0 rgba(255,255,255,.9) inset, 0 6px 18px rgba(60,40,20,.04);
+  }
+  .well.app { left: 102px; }
+  .well.apps { left: 402px; }
+  svg.arrow { position: absolute; left: 262px; top: 166px; }
+  .foot {
+    position: absolute; bottom: 22px; left: 0; right: 0; text-align: center;
+    font-size: 11px; color: #A39587; letter-spacing: .2px;
+  }
+</style>
+</head>
+<body>
+  <div class="title">Install <b>Claude Launcher</b></div>
+  <div class="sub">Drag the app into your Applications folder</div>
+  <div class="well app"></div>
+  <div class="well apps"></div>
+  <svg class="arrow" width="136" height="48" viewBox="0 0 136 48">
+    <defs>
+      <linearGradient id="g" gradientUnits="userSpaceOnUse" x1="10" y1="0" x2="112" y2="0">
+        <stop offset="0" stop-color="#7C3AED" stop-opacity=".35"/>
+        <stop offset="1" stop-color="#D97757"/>
+      </linearGradient>
+    </defs>
+    <path d="M10 24 H112" stroke="url(#g)" stroke-width="5" stroke-linecap="round" stroke-dasharray="0.1 12"/>
+    <path d="M106 12 L124 24 L106 36" fill="none" stroke="#D97757" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  </svg>
+  <div class="foot">Multiple Claude accounts, one click away</div>
+</body>
+</html>
