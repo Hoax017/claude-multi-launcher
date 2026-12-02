@@ -8,8 +8,8 @@ html.tray-popup body {
 }
 
 /* Main window: transparent, undecorated. Only the rounded shell is painted,
-   at the opacity set in Settings (52% by default) over the native blur (light backdrop blur on macOS, acrylic on
-   Windows), with the same color glows as the website. */
+   at the opacity set in Settings (52% by default, 90% on Windows) over the native blur (light backdrop blur on
+   macOS, none on Windows), with the same color glows as the website. */
 html.main-window,
 html.main-window body {
   background: transparent;
@@ -44,6 +44,10 @@ html.main-window .modal-overlay {
 html.os-windows .app-shell,
 html.os-windows .modal-overlay {
   --win-radius: 8px;
+}
+/* Fallback until the settings load; the inline value set from Settings wins. */
+html.os-windows {
+  --shell-alpha: 0.9;
 }
 
 .titlebar {

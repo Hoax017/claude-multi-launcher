@@ -100,6 +100,10 @@ fn default_language() -> String {
 }
 
 pub const DEFAULT_WINDOW_BLUR: u8 = 30;
+/// Windows has no blur behind the window, so its background is denser.
+#[cfg(windows)]
+pub const DEFAULT_WINDOW_OPACITY: u8 = 90;
+#[cfg(not(windows))]
 pub const DEFAULT_WINDOW_OPACITY: u8 = 52;
 
 fn default_window_blur() -> u8 {
