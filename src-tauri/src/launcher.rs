@@ -238,6 +238,7 @@ impl ProcessTracker {
         let clone = crate::profile_bundle::prepare(
             store.base_dir(),
             &profile.id,
+            &profile.name,
             &profile.badge_color,
             bundle,
         );
@@ -421,9 +422,13 @@ pub fn profile_bundle_job(store: &ProfileStore, profile: &Profile) -> Option<imp
         let exe = ProcessTracker::resolve_executable(store.settings()).ok()?;
         let bundle = macos::app_bundle_of(&exe)?;
         let base = store.base_dir().to_path_buf();
-        let (id, color) = (profile.id.clone(), profile.badge_color.clone());
+        let (id, name, color) = (
+            profile.id.clone(),
+            profile.name.clone(),
+            profile.badge_color.clone(),
+        );
         Some(move || {
-            crate::profile_bundle::prepare(&base, &id, &color, &bundle);
+            crate::profile_bundle::prepare(&base, &id, &name, &color, &bundle);
         })
     }
     #[cfg(not(target_os = "macos"))]

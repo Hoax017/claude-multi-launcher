@@ -14,9 +14,11 @@
 //! original Claude.app changes (update), its icon is redrawn when the badge
 //! color changes, and the folder is removed with the profile.
 //!
-//! The app name cannot be changed this way: it comes from the signed
-//! `Info.plist`, so the Dock label stays "Claude". On Windows and Linux every
-//! entry point is a no-op.
+//! The clone is named after the profile (`Claude Perso.app`): Launch
+//! Services shows a renamed bundle under its file name, so the Dock label and
+//! the app switcher read "Claude Perso" while `Info.plist` stays untouched.
+//! The clone is renamed at the next launch when the profile is renamed (never
+//! while it runs). On Windows and Linux every entry point is a no-op.
 
 use std::path::{Path, PathBuf};
 
@@ -132,6 +134,32 @@ pub fn profile_icon_svg(color: &str) -> String {
     svg
 }
 
+/// File name of a profile clone: `Claude <profile name>.app`, with the
+/// characters a file name cannot hold removed. Falls back to `fallback` (the
+/// original bundle name) when nothing usable is left.
+pub fn clone_file_name(profile_name: &str, fallback: &str) -> String {
+    let cleaned: String = profile_name
+        .chars()
+        .map(|c| if c == '/' || c == ':' || c.is_control() { ' ' } else { c })
+        .collect();
+    let cleaned = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
+    let cleaned = cleaned.trim_start_matches('.').trim();
+    let cleaned: String = cleaned.chars().take(60).collect();
+    let cleaned = cleaned.trim();
+    if cleaned.is_empty() {
+        return fallback.to_string();
+    }
+    let stem = Path::new(fallback)
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or("Claude");
+    if cleaned.eq_ignore_ascii_case(stem) || cleaned.to_lowercase().starts_with(&format!("{} ", stem.to_lowercase())) {
+        format!("{cleaned}.app")
+    } else {
+        format!("{stem} {cleaned}.app")
+    }
+}
+
 /// Folder holding the clone of a profile.
 pub fn profile_bundle_dir(base_dir: &Path, profile_id: &str) -> PathBuf {
     base_dir.join(BUNDLES_DIR_NAME).join(profile_id)
@@ -142,7 +170,13 @@ pub use imp::{prepare, refresh_icon, remove};
 
 /// Clone of `source_bundle` for the profile, with its icon (macOS only).
 #[cfg(not(target_os = "macos"))]
-pub fn prepare(_base_dir: &Path, _profile_id: &str, _color: &str, _source_bundle: &Path) -> Option<PathBuf> {
+pub fn prepare(
+    _base_dir: &Path,
+    _profile_id: &str,
+    _name: &str,
+    _color: &str,
+    _source_bundle: &Path,
+) -> Option<PathBuf> {
     None
 }
 #[cfg(not(target_os = "macos"))]
@@ -164,7 +198,7 @@ mod imp {
     use objc2_app_kit::{NSImage, NSWorkspace, NSWorkspaceIconCreationOptions};
     use objc2_foundation::{NSData, NSString};
 
-    use super::{profile_bundle_dir, profile_icon_svg, BUNDLES_DIR_NAME};
+    use super::{clone_file_name, profile_bundle_dir, profile_icon_svg, BUNDLES_DIR_NAME};
 
     const LSREGISTER: &str = "/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister";
     /// Badge color the current icon was drawn with.
@@ -179,10 +213,18 @@ mod imp {
     /// missing or out of date, with the profile icon set. `None` when the
     /// volume cannot clone (never falls back to a full copy): the caller then
     /// launches the original bundle.
-    pub fn prepare(base_dir: &Path, profile_id: &str, color: &str, source_bundle: &Path) -> Option<PathBuf> {
+    pub fn prepare(
+        base_dir: &Path,
+        profile_id: &str,
+        name: &str,
+        color: &str,
+        source_bundle: &Path,
+    ) -> Option<PathBuf> {
         let _guard = LOCK.lock().ok()?;
         let dir = profile_bundle_dir(base_dir, profile_id);
-        let clone = dir.join(source_bundle.file_name()?);
+        let file_name = clone_file_name(name, source_bundle.file_name()?.to_str()?);
+        let clone = dir.join(&file_name);
+        rename_other_clones(&dir, &clone);
         if !is_current(&clone, source_bundle) {
             let root = base_dir.join(BUNDLES_DIR_NAME);
             if !root.exists() {
@@ -205,6 +247,27 @@ mod imp {
         }
         ensure_icon(&dir, &clone, color);
         Some(clone)
+    }
+
+    /// Profile renamed: moves the clone under its new name (the caller only
+    /// calls `prepare` when the profile is not running), and removes any
+    /// other leftover clone of the profile.
+    fn rename_other_clones(dir: &Path, clone: &Path) {
+        let Ok(entries) = fs::read_dir(dir) else {
+            return;
+        };
+        let others: Vec<PathBuf> = entries
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|e| e == "app") && p.as_path() != clone)
+            .filter(|p| p.file_name().is_some_and(|n| n != ".building.app"))
+            .collect();
+        for old in others {
+            unregister(&old);
+            if clone.exists() || fs::rename(&old, clone).is_err() {
+                let _ = fs::remove_dir_all(&old);
+            }
+        }
     }
 
     /// Redraws the icon of an existing clone (badge color change).
@@ -349,6 +412,16 @@ mod tests {
         assert!(svg.contains(r##"fill="#059669""##));
         assert!(svg.contains(r##"fill="#ECFDF5""##));
         assert_eq!(svg.matches("<path").count(), 6);
+    }
+
+    #[test]
+    fn clone_is_named_after_profile() {
+        assert_eq!(clone_file_name("Perso", "Claude.app"), "Claude Perso.app");
+        assert_eq!(clone_file_name("  a/b:c  ", "Claude.app"), "Claude a b c.app");
+        assert_eq!(clone_file_name("claude pro", "Claude.app"), "claude pro.app");
+        assert_eq!(clone_file_name("Claude", "Claude.app"), "Claude.app");
+        assert_eq!(clone_file_name("..", "Claude.app"), "Claude.app");
+        assert_eq!(clone_file_name("", "Claude.app"), "Claude.app");
     }
 
     #[test]
