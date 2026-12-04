@@ -762,13 +762,11 @@ pub fn launch_cli(profile: &Profile, cwd: Option<&Path>) -> Result<(), String> {
         // The title doubles as a marker so the process scan can find it.
         let marker = crate::process_scan::cli_marker(&profile.id);
         let mut cmd = Command::new("cmd");
-        strip_inherited_claude_env(&mut cmd);
+        apply_cli_env(&mut cmd, profile);
         cmd
             .raw_arg(format!(
                 "/d /c start \"{marker}\" cmd /d /k \"title {marker} && claude\""
             ))
-            .envs(&profile.env_vars)
-            .env("CLAUDE_CONFIG_DIR", &profile.claude_config_dir)
             .current_dir(&home)
             .creation_flags(CREATE_NO_WINDOW)
             .spawn()
@@ -807,10 +805,9 @@ pub fn launch_cli(profile: &Profile, cwd: Option<&Path>) -> Result<(), String> {
 
     #[cfg(all(unix, not(target_os = "macos")))]
     {
-        Command::new("x-terminal-emulator")
-            .args(["-e", "claude"])
-            .envs(&profile.env_vars)
-            .env("CLAUDE_CONFIG_DIR", &profile.claude_config_dir)
+        let mut cmd = Command::new("x-terminal-emulator");
+        apply_cli_env(&mut cmd, profile);
+        cmd.args(["-e", "claude"])
             .current_dir(&home)
             .spawn()
             .map_err(|e| format!("Could not open a terminal: {e}"))?;
@@ -819,7 +816,97 @@ pub fn launch_cli(profile: &Profile, cwd: Option<&Path>) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(not(target_os = "macos"))]
+/// Environment of a Claude Code (CLI) launch for `profile`: inherited Claude
+/// session variables removed, then the profile's extra variables, its
+/// `CLAUDE_CONFIG_DIR`, and the `CML_PROFILE_ID` marker the process scan
+/// uses outside Windows.
+pub fn apply_cli_env(cmd: &mut Command, profile: &Profile) {
+    strip_inherited_claude_env(cmd);
+    cmd.envs(&profile.env_vars)
+        .env("CLAUDE_CONFIG_DIR", &profile.claude_config_dir)
+        .env(crate::process_scan::CLI_PROFILE_ENV, &profile.id);
+}
+
+/// Finds the Claude Code CLI from a terminal: the PATH first (`claude.exe`,
+/// then the npm shim `claude.cmd` on Windows), then the usual install
+/// folders outside Windows.
+pub fn find_claude_cli() -> Option<PathBuf> {
+    #[cfg(target_os = "windows")]
+    {
+        find_in_path("claude.exe").or_else(|| find_in_path("claude.cmd"))
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        if let Some(found) = find_in_path("claude") {
+            return Some(found);
+        }
+        let mut known = vec![
+            PathBuf::from("/opt/homebrew/bin/claude"),
+            PathBuf::from("/usr/local/bin/claude"),
+        ];
+        if let Some(home) = dirs::home_dir() {
+            known.insert(0, home.join(".local/bin/claude"));
+            known.push(home.join(".claude/local/claude"));
+        }
+        known.into_iter().find(|p| p.is_file())
+    }
+}
+
+/// Runs the Claude Code CLI for `profile` in the current terminal, in `cwd`,
+/// with `args` passed through. The CLI takes over the terminal: stdio is
+/// inherited and its exit code is returned (Unix replaces the current
+/// process, so this only returns on error there).
+pub fn run_cli_in_terminal(
+    profile: &Profile,
+    cwd: &Path,
+    args: &[std::ffi::OsString],
+) -> Result<i32, String> {
+    let claude = find_claude_cli().ok_or_else(|| {
+        "Claude Code (CLI) not found in PATH. Install Claude Code and try again.".to_string()
+    })?;
+    fs::create_dir_all(&profile.claude_config_dir)
+        .map_err(|e| format!("Could not create the config folder: {e}"))?;
+    if !cwd.is_dir() {
+        return Err(format!("Folder not found: {}", cwd.display()));
+    }
+    let mut cmd = Command::new(&claude);
+    apply_cli_env(&mut cmd, profile);
+    cmd.args(args).current_dir(cwd);
+    hand_over_terminal(cmd, &claude)
+}
+
+/// Unix: the current process becomes claude (same pid, stdio, signals and
+/// exit code). Only returns when the exec failed.
+#[cfg(unix)]
+fn hand_over_terminal(mut cmd: Command, claude: &Path) -> Result<i32, String> {
+    use std::os::unix::process::CommandExt;
+    let err = cmd.exec();
+    Err(format!("Failed to launch '{}': {err}", claude.display()))
+}
+
+/// Windows: runs claude with the inherited console and waits for its exit code.
+#[cfg(windows)]
+fn hand_over_terminal(mut cmd: Command, claude: &Path) -> Result<i32, String> {
+    use windows_sys::Win32::System::Console::SetConsoleCtrlHandler;
+
+    // Ctrl+C reaches every process of the console: this one must stay
+    // alive until claude exits. A handler routine (unlike the "ignore"
+    // flag) is not inherited, so claude still gets Ctrl+C.
+    unsafe extern "system" fn keep_alive(_ctrl_type: u32) -> i32 {
+        1
+    }
+    unsafe {
+        SetConsoleCtrlHandler(Some(keep_alive), 1);
+    }
+    let status = cmd
+        .stdin(Stdio::inherit())
+        .stdout(Stdio::inherit())
+        .stderr(Stdio::inherit())
+        .status()
+        .map_err(|e| format!("Failed to launch '{}': {e}", claude.display()))?;
+    Ok(status.code().unwrap_or(1))
+}
+
 fn find_in_path(binary_name: &str) -> Option<PathBuf> {
     let path_var = env::var_os("PATH")?;
     env::split_paths(&path_var)

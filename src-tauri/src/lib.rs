@@ -1,4 +1,6 @@
 pub mod account;
+pub mod cli;
+pub mod cli_path;
 pub mod conversations;
 pub mod folder_lock;
 pub mod i18n;
@@ -31,11 +33,16 @@ pub struct AppState {
     pub tracker: Mutex<ProcessTracker>,
 }
 
+/// Locks the profile store, first reloading `profiles.json` if another
+/// process (the `claude-launcher` terminal command) changed it, so the app
+/// never overwrites a profile created there.
 fn lock_store<'a>(state: &'a State<'_, AppState>) -> Result<MutexGuard<'a, ProfileStore>, String> {
-    state
+    let mut store = state
         .store
         .lock()
-        .map_err(|_| "Internal error: profile store lock poisoned.".to_string())
+        .map_err(|_| "Internal error: profile store lock poisoned.".to_string())?;
+    store.reload_if_changed();
+    Ok(store)
 }
 
 fn lock_tracker<'a>(
@@ -413,6 +420,24 @@ fn copy_conversation(
     conversations::copy_conversation(&source, &conversation_key, &targets)
 }
 
+/// Whether the `claude-launcher` terminal command is in the user's PATH.
+#[tauri::command]
+fn get_cli_command_status() -> cli_path::CliPathStatus {
+    cli_path::status()
+}
+
+#[tauri::command]
+fn install_cli_command() -> Result<cli_path::CliPathStatus, String> {
+    cli_path::install()?;
+    Ok(cli_path::status())
+}
+
+#[tauri::command]
+fn uninstall_cli_command() -> Result<cli_path::CliPathStatus, String> {
+    cli_path::uninstall()?;
+    Ok(cli_path::status())
+}
+
 #[tauri::command]
 fn sync_profiles_config(state: State<'_, AppState>) -> Result<SyncReport, String> {
     let store = lock_store(&state)?;
@@ -562,6 +587,9 @@ pub fn run() {
             get_profile_status,
             switch_to_next_profile,
             sync_profiles_config,
+            get_cli_command_status,
+            install_cli_command,
+            uninstall_cli_command,
             list_conversations,
             copy_conversation,
         ])

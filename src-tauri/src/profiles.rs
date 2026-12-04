@@ -10,7 +10,8 @@ const PROFILES_DIR_NAME: &str = "profiles";
 const APP_DIR_NAME: &str = "ClaudeLauncher";
 const SCHEMA_VERSION: u32 = 1;
 
-const DEFAULT_BADGE_COLORS: &[&str] = &[
+/// Badge colors offered by default (same presets as the app's color picker).
+pub const DEFAULT_BADGE_COLORS: &[&str] = &[
     "#D97757", // Terracotta
     "#2563EB", // Bleu
     "#059669", // Émeraude
@@ -306,6 +307,17 @@ pub struct ProfileStore {
     profiles_dir: PathBuf,
     settings: AppSettings,
     profiles: Vec<Profile>,
+    /// Modification time and size of `profiles.json` when last read or
+    /// written, to notice changes made by another process (the
+    /// `claude-launcher` terminal command, see `reload_if_changed`).
+    file_stamp: Option<FileStamp>,
+}
+
+type FileStamp = (std::time::SystemTime, u64);
+
+fn file_stamp(path: &Path) -> Option<FileStamp> {
+    let meta = fs::metadata(path).ok()?;
+    Some((meta.modified().ok()?, meta.len()))
 }
 
 impl ProfileStore {
@@ -318,6 +330,7 @@ impl ProfileStore {
     pub fn load_from_base_dir(base_dir: PathBuf) -> Result<Self, ProfileError> {
         let config_file = base_dir.join(CONFIG_FILE_NAME);
         let profiles_dir = base_dir.join(PROFILES_DIR_NAME);
+        let file_stamp = file_stamp(&config_file);
 
         let persisted = if config_file.exists() {
             let content = fs::read_to_string(&config_file)?;
@@ -338,7 +351,27 @@ impl ProfileStore {
             profiles_dir,
             settings: persisted.settings,
             profiles,
+            file_stamp,
         })
+    }
+
+    /// Reloads `profiles.json` when another process changed it since it was
+    /// last read or written here (for example a profile created with the
+    /// `claude-launcher` terminal command while the app is open). Returns
+    /// true when the profiles or settings were reloaded. A file that cannot
+    /// be read or parsed is ignored: the in-memory state is kept.
+    pub fn reload_if_changed(&mut self) -> bool {
+        let current = file_stamp(&self.config_file);
+        if current.is_none() || current == self.file_stamp {
+            return false;
+        }
+        match Self::load_from_base_dir(self.base_dir.clone()) {
+            Ok(fresh) => {
+                *self = fresh;
+                true
+            }
+            Err(_) => false,
+        }
     }
 
     /// Returns resolved launcher directories and auto-detected Claude executable path.
@@ -440,19 +473,7 @@ impl ProfileStore {
             .iter()
             .position(|p| p.id == id)
             .ok_or_else(|| ProfileError::ProfileNotFound(id.to_string()))?;
-        let mut clean = BTreeMap::new();
-        for (name, value) in vars {
-            let name = name.trim().to_string();
-            let valid = !name.is_empty()
-                && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
-                && !name.starts_with(|c: char| c.is_ascii_digit());
-            if !valid || name.eq_ignore_ascii_case("CLAUDE_CONFIG_DIR") {
-                return Err(ProfileError::InvalidEnvVar(name));
-            }
-            if !value.is_empty() {
-                clean.insert(name, value);
-            }
-        }
+        let clean = validate_env_vars(vars)?;
         let prev = self.profiles[idx].clone();
         self.profiles[idx].env_vars = clean;
         self.profiles[idx].env_apply_to_desktop = apply_to_desktop;
@@ -566,7 +587,7 @@ impl ProfileStore {
     }
 
     /// Atomically writes `profiles.json` to disk using a temporary file and rename.
-    pub fn save(&self) -> Result<(), ProfileError> {
+    pub fn save(&mut self) -> Result<(), ProfileError> {
         if let Some(parent) = self.config_file.parent() {
             fs::create_dir_all(parent)?;
         }
@@ -581,6 +602,8 @@ impl ProfileStore {
         let tmp_file = self.config_file.with_extension("json.tmp");
         fs::write(&tmp_file, json)?;
         fs::rename(&tmp_file, &self.config_file)?;
+        // Our own write must not look like a change made by another process.
+        self.file_stamp = file_stamp(&self.config_file);
         Ok(())
     }
 
@@ -886,7 +909,8 @@ fn is_direct_child(parent: &Path, child: &Path) -> bool {
     child.parent() == Some(parent)
 }
 
-fn validate_name(raw: &str) -> Result<String, ProfileError> {
+/// Profile name rule shared by the app and the terminal command.
+pub fn validate_name(raw: &str) -> Result<String, ProfileError> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return Err(ProfileError::EmptyName);
@@ -894,7 +918,8 @@ fn validate_name(raw: &str) -> Result<String, ProfileError> {
     Ok(trimmed.to_string())
 }
 
-fn validate_hex_color(raw: &str) -> Result<String, ProfileError> {
+/// Badge color rule (`#RRGGBB`) shared by the app and the terminal command.
+pub fn validate_hex_color(raw: &str) -> Result<String, ProfileError> {
     let trimmed = raw.trim();
     let hex = trimmed.strip_prefix('#');
     let valid = matches!(
@@ -909,6 +934,27 @@ fn validate_hex_color(raw: &str) -> Result<String, ProfileError> {
 
 fn pick_default_color(index: usize) -> String {
     DEFAULT_BADGE_COLORS[index % DEFAULT_BADGE_COLORS.len()].to_string()
+}
+
+/// Checks the names of a profile's extra environment variables and drops the
+/// empty values. Shared by the app and the terminal command.
+pub fn validate_env_vars(
+    vars: BTreeMap<String, String>,
+) -> Result<BTreeMap<String, String>, ProfileError> {
+    let mut clean = BTreeMap::new();
+    for (name, value) in vars {
+        let name = name.trim().to_string();
+        let valid = !name.is_empty()
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
+            && !name.starts_with(|c: char| c.is_ascii_digit());
+        if !valid || name.eq_ignore_ascii_case("CLAUDE_CONFIG_DIR") {
+            return Err(ProfileError::InvalidEnvVar(name));
+        }
+        if !value.is_empty() {
+            clean.insert(name, value);
+        }
+    }
+    Ok(clean)
 }
 
 /// Converts a display name into a clean URL/filesystem-safe slug.
@@ -1193,6 +1239,46 @@ mod tests {
             .unwrap_err();
         assert!(matches!(err, ProfileError::Io(_)));
         assert_eq!(store.list_profiles().len(), 1);
+    }
+
+    #[test]
+    fn reloads_profiles_created_by_another_process() {
+        let base_dir = temp_base_dir("reload");
+        let mut app = ProfileStore::load_from_base_dir(base_dir.clone()).unwrap();
+        app.create_profile(CreateProfileInput { name: "App".into(), badge_color: None })
+            .unwrap();
+        // Our own write is not a change from elsewhere.
+        assert!(!app.reload_if_changed());
+
+        // The terminal command loads the same file and adds a profile.
+        let mut cli = ProfileStore::load_from_base_dir(base_dir.clone()).unwrap();
+        cli.create_profile(CreateProfileInput { name: "Terminal".into(), badge_color: None })
+            .unwrap();
+
+        assert!(app.reload_if_changed());
+        let names: Vec<&str> = app.list_profiles().iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["App", "Terminal"]);
+        // A later save by the app keeps the terminal's profile.
+        app.create_profile(CreateProfileInput { name: "Third".into(), badge_color: None })
+            .unwrap();
+        let reread = ProfileStore::load_from_base_dir(base_dir.clone()).unwrap();
+        assert_eq!(reread.list_profiles().len(), 3);
+        let _ = fs::remove_dir_all(base_dir);
+    }
+
+    #[test]
+    fn env_var_rules_are_shared() {
+        let mut vars = BTreeMap::new();
+        vars.insert(" GOOD_1 ".to_string(), "x".to_string());
+        vars.insert("EMPTY".to_string(), String::new());
+        let clean = validate_env_vars(vars).unwrap();
+        assert_eq!(clean.len(), 1);
+        assert_eq!(clean.get("GOOD_1").map(String::as_str), Some("x"));
+        for bad in ["1BAD", "BAD-NAME", "claude_config_dir", ""] {
+            let mut vars = BTreeMap::new();
+            vars.insert(bad.to_string(), "x".to_string());
+            assert!(matches!(validate_env_vars(vars), Err(ProfileError::InvalidEnvVar(_))), "{bad}");
+        }
     }
 
     #[test]

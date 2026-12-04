@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   AppPaths,
   AppSettings,
+  CliPathStatus,
   ConversationSummary,
   CopyConversationReport,
   CreateProfileInput,
@@ -66,6 +67,9 @@ export const tauriApi = {
     invoke<boolean>("focus_profile", { profileId }),
   switchToNextProfile: () => invoke<LaunchResult>("switch_to_next_profile"),
   syncProfilesConfig: () => invoke<SyncReport>("sync_profiles_config"),
+  getCliCommandStatus: () => invoke<CliPathStatus>("get_cli_command_status"),
+  installCliCommand: () => invoke<CliPathStatus>("install_cli_command"),
+  uninstallCliCommand: () => invoke<CliPathStatus>("uninstall_cli_command"),
   listConversations: (profileId: string) =>
     invoke<ConversationSummary[]>("list_conversations", { profileId }),
   copyConversation: (

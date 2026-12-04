@@ -115,10 +115,13 @@ pub fn snapshot_profiles(profiles: &[Profile]) -> StatusSnapshot {
 /// Live profiles plus the UI language code, read under one store lock.
 fn collect_live_profiles(app: &AppHandle) -> Result<(Vec<Profile>, String), String> {
     let state = app.state::<AppState>();
-    let store = state
+    let mut store = state
         .store
         .lock()
         .map_err(|_| "Profile store lock poisoned.".to_string())?;
+    // Picks up profiles created with the `claude-launcher` terminal command;
+    // the snapshot change below then refreshes the tray and the window.
+    store.reload_if_changed();
     let mut tracker = state
         .tracker
         .lock()

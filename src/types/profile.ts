@@ -67,6 +67,14 @@ export interface AppPaths {
   detectedClaudeExecutable: string | null;
 }
 
+/** Where the `claude-launcher` terminal command stands (see cli_path.rs). */
+export interface CliPathStatus {
+  binary: string | null;
+  installed: boolean;
+  pathDir: string | null;
+  pathDirMissingFromPath: boolean;
+}
+
 export interface CreateProfileInput {
   name: string;
   badgeColor?: string;

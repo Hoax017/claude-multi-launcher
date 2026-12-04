@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { isMac } from "../lib/platform";
 import { LANGUAGES, normalizeLanguage, setLanguage, useT } from "../i18n";
-import type { AppPaths, AppSettings, Profile } from "../types/profile";
+import type { AppPaths, AppSettings, CliPathStatus, Profile } from "../types/profile";
 import type { UpdateInfo } from "../lib/updates";
+import { tauriApi } from "../lib/tauriApi";
 import { applyAppearance } from "../lib/appearance";
 import { checkForUpdate } from "../lib/updates";
 
@@ -44,6 +45,18 @@ export function SettingsModal({
   const [liveUsage, setLiveUsage] = useState(settings.liveUsage);
   const [updateStatus, setUpdateStatus] = useState<string | null>(null);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [cliStatus, setCliStatus] = useState<CliPathStatus | null>(null);
+  const [cliBusy, setCliBusy] = useState(false);
+  const [cliError, setCliError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setCliError(null);
+    tauriApi
+      .getCliCommandStatus()
+      .then(setCliStatus)
+      .catch(() => setCliStatus(null));
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -68,6 +81,24 @@ export function SettingsModal({
     setLanguage(settings.language);
     applyAppearance(settings.windowBlur, settings.windowOpacity);
     onClose();
+  };
+
+  // Applied at once (not on Save): it edits the user PATH, not the settings.
+  const handleCliToggle = async () => {
+    if (!cliStatus) return;
+    setCliBusy(true);
+    setCliError(null);
+    try {
+      setCliStatus(
+        cliStatus.installed
+          ? await tauriApi.uninstallCliCommand()
+          : await tauriApi.installCliCommand()
+      );
+    } catch (err) {
+      setCliError(t("settings.cliError", { error: String(err) }));
+    } finally {
+      setCliBusy(false);
+    }
   };
 
   const handleCheckNow = async () => {
@@ -294,6 +325,44 @@ export function SettingsModal({
               )}
             </div>
           </div>
+
+          {cliStatus && (
+            <div className="space-y-2.5 rounded-xl border border-neutral-800 bg-neutral-950/60 p-3.5">
+              <div>
+                <span className="block text-xs font-medium text-neutral-200">
+                  {t("settings.cliTitle")}
+                </span>
+                <span className="block text-[11px] text-neutral-400">
+                  {t("settings.cliHint")}
+                </span>
+              </div>
+              {cliStatus.binary ? (
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    disabled={cliBusy}
+                    onClick={handleCliToggle}
+                    className="rounded-lg border border-neutral-700 px-3 py-1.5 text-xs font-medium text-neutral-200 hover:bg-neutral-800 disabled:opacity-50 shrink-0 cursor-pointer"
+                  >
+                    {cliStatus.installed ? t("settings.cliRemove") : t("settings.cliAdd")}
+                  </button>
+                  <span className="text-[11px] text-neutral-400">
+                    {cliStatus.installed
+                      ? t("settings.cliInstalled")
+                      : t("settings.cliNotInstalled")}
+                  </span>
+                </div>
+              ) : (
+                <p className="text-[11px] text-neutral-400">{t("settings.cliMissing")}</p>
+              )}
+              {cliStatus.installed && cliStatus.pathDirMissingFromPath && cliStatus.pathDir && (
+                <p className="text-[11px] text-amber-400">
+                  {t("settings.cliLocalBinHint", { path: cliStatus.pathDir })}
+                </p>
+              )}
+              {cliError && <p className="text-[11px] text-red-400">{cliError}</p>}
+            </div>
+          )}
 
           <div className="rounded-xl border border-neutral-800 bg-neutral-950/60 p-4 space-y-3">
             <div>

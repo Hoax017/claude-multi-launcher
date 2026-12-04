@@ -1,0 +1,178 @@
+# Commande terminal `claude-launcher` : plan
+
+Objectif : lancer Claude Code (CLI) avec un profil du launcher sans quitter le
+terminal, depuis n'importe quel dossier.
+
+```
+claude-launcher                      interface interactive (TUI)
+claude-launcher start <profil> [-- <args claude>]
+claude-launcher list [--json]
+claude-launcher path install|uninstall|status
+claude-launcher --help | --version
+```
+
+## 1. Choix d'architecture
+
+### Binaire séparé dans le crate (retenu)
+
+`src-tauri/src/bin/claude-launcher.rs`, à côté du binaire de l'app.
+
+Pourquoi pas un mode CLI du même exe :
+
+- En release, l'exe de l'app est compilé avec `windows_subsystem = "windows"`.
+  Un exe GUI lancé depuis PowerShell n'a pas de console : stdout/stdin ne sont
+  pas reliés au terminal et PowerShell n'attend pas sa fin (code de sortie
+  perdu). `AttachConsole` ne règle qu'une partie du problème (le prompt revient
+  immédiatement et se mélange à la sortie). Un binaire console dédié se
+  comporte comme n'importe quelle commande.
+- Le binaire séparé n'enregistre pas `tauri-plugin-single-instance` (il
+  n'appelle pas `run()`), donc aucun conflit avec le verrou de l'app : on peut
+  utiliser la CLI pendant que l'app tourne, et plusieurs CLI en parallèle.
+- Il ne charge ni WebView ni runtime Tauri : démarrage instantané.
+- Le CLI de Tauri 2 détecte les binaires de `src/bin` et les embarque dans les
+  bundles (NSIS : copiés dans `$INSTDIR` ; macOS : `Contents/MacOS` ; deb/rpm :
+  `/usr/bin`). Il faut `default-run` dans `Cargo.toml` pour que `tauri dev` et
+  `tauri build` sachent quel est le binaire principal.
+
+Toute la logique vit dans la lib (`src-tauri/src/cli/`), le binaire n'est
+qu'un point d'entrée : les tests passent par `cargo test` comme le reste, et
+le code est partagé avec l'app (installation dans le PATH).
+
+### Crate TUI : ratatui + crossterm
+
+- ratatui est la référence actuelle en Rust (successeur de tui-rs), rendu
+  immédiat, widgets liste/paragraphe suffisants.
+- crossterm fonctionne nativement sur la console Windows (Windows Terminal,
+  conhost, PowerShell) ainsi que sur macOS/Linux, sans dépendance C.
+- ratatui réexporte crossterm (`ratatui::crossterm`) : une seule version.
+
+Parsing des arguments écrit à la main (pas de clap) : la grammaire est petite
+et l'aide doit être traduite selon la langue des settings, ce que clap gère
+mal.
+
+## 2. Réutilisation de la logique existante
+
+- `ProfileStore::load_default()` : même `profiles.json`, mêmes dossiers.
+- Création : `ProfileStore::create_profile` puis `set_profile_env`, avec les
+  mêmes validations (nom non vide, couleur `#RRGGBB`, noms de variables). Les
+  fonctions de validation deviennent publiques (`validate_name`,
+  `validate_hex_color`, `validate_env_vars`) pour valider le formulaire TUI
+  avant d'écrire quoi que ce soit, sans dupliquer les règles.
+- `launcher.rs` :
+  - nouvelle fonction `apply_cli_env(cmd, profile)` : retire les variables
+    Claude héritées (`strip_inherited_claude_env`), applique les env vars du
+    profil, `CLAUDE_CONFIG_DIR` et le marqueur `CML_PROFILE_ID`. Utilisée par
+    `launch_cli` (nouveau terminal, inchangé côté app) et par la nouvelle
+    variante.
+  - nouvelle fonction `find_claude_cli()` : `claude.exe` puis `claude.cmd`
+    dans le PATH sous Windows, `claude` dans le PATH puis les emplacements
+    habituels sous macOS/Linux.
+  - nouvelle fonction `run_cli_in_terminal(profile, cwd, args) -> code` :
+    lance `claude` dans le terminal courant. Sous Unix, `exec` remplace le
+    process (stdio, signaux et code de sortie sont ceux de claude). Sous
+    Windows, spawn avec stdio hérité, attente, puis code de sortie propagé ;
+    un handler console ignore Ctrl+C dans le parent pour qu'il reste vivant
+    tant que claude tourne (le handler n'est pas hérité par claude).
+- `sync_target_profile_if_configured` est appelé avant chaque lancement, comme
+  dans l'app ; `record_cli_dir` mémorise le dossier dans les récents du profil.
+- Statut et usage : `ProcessTracker::apply_statuses` (scan des process, comptes,
+  usage lu dans le fichier de Claude Desktop). Si l'usage live est activé dans
+  les settings, la TUI le rafraîchit en arrière-plan via
+  `usage::fetch_live_usage` (même token, même endpoint que l'app).
+
+### Cohérence avec l'app ouverte
+
+L'app garde `profiles.json` en mémoire : un profil créé par la CLI serait
+écrasé à la prochaine sauvegarde de l'app. `ProfileStore` mémorise donc la
+date de modification et la taille du fichier, et `reload_if_changed()` relit
+le fichier s'il a changé. L'app l'appelle avant chaque commande (helper
+`lock_store`) et dans la boucle de la barre système (toutes les 3 s), qui
+émet déjà `profiles-status-changed` : un profil créé dans le terminal apparaît
+dans l'app sans redémarrage.
+
+## 3. Comportement
+
+### `claude-launcher` (TUI)
+
+- En-tête : nom, version, dossier courant.
+- Liste : pastille dans la couleur du badge (truecolor), nom, statut (Desktop
+  ouvert, CLI ouverte), usage 5 h / 7 j si connu, compte CLI.
+- Dernière ligne : « + Nouveau profil ».
+- Clavier : flèches ou j/k, Entrée lance, `n` nouveau profil, `r`
+  rafraîchir, `q` / Échap / Ctrl+C quitte (code 0 sans lancement).
+- Formulaire de création : nom, couleur (6 préréglages de l'app ou hex
+  personnalisé), variables d'environnement (`CLE=valeur`, séparées par `;`),
+  case « appliquer aussi à Claude Desktop ». Tab / Maj+Tab entre les champs,
+  Entrée valide, Échap annule. Erreurs affichées dans le formulaire.
+- Au lancement : le terminal est restauré (écran alternatif quitté), une
+  ligne indique le profil et le dossier, puis claude prend le relais.
+
+### `claude-launcher start <profil>`
+
+- Le nom peut être entre guillemets ou en plusieurs mots
+  (`start compte perso`). Après `--`, les arguments sont passés à claude
+  (`start perso -- --resume`).
+- Résolution, dans l'ordre : nom exact (insensible à la casse), identifiant
+  exact, slug du texte saisi égal à l'identifiant (`"Compte Perso"` trouve
+  `compte-perso`, accents compris), préfixe unique du nom. Plusieurs
+  candidats : erreur « ambigu » avec la liste.
+- Profil introuvable : message sur stderr, liste des profils, code 1.
+
+### `list`
+
+Tableau texte (nom, id, statut, usage) ou `--json` pour les scripts. Codes de
+sortie : 0 succès, 1 erreur d'exécution, 2 erreur d'usage.
+
+### i18n
+
+`i18n.rs` gagne `CliStrings` (fr et en, les autres langues retombent sur
+l'anglais). La langue est celle des settings de l'app (`settings.language`).
+
+## 4. Arrivée dans le PATH
+
+Le module `cli_path.rs` (lib) gère l'installation, partagé entre l'app
+(Settings) et la commande `claude-launcher path ...`.
+
+- Windows : ajoute le dossier de l'exe au PATH utilisateur
+  (`HKCU\Environment\Path`, type `REG_EXPAND_SZ` conservé, comparaison
+  insensible à la casse), puis diffuse `WM_SETTINGCHANGE` pour que les
+  nouveaux terminaux le voient.
+  - Installeur NSIS : hooks `NSIS_HOOK_POSTINSTALL` (exécute
+    `claude-launcher.exe path install`) et `NSIS_HOOK_PREUNINSTALL`
+    (`path uninstall`), déclarés dans `bundle.windows.nsis.installerHooks`.
+    Pas de plugin NSIS nécessaire, et pas de risque de troncature du PATH par
+    les chaînes NSIS limitées à 1024 caractères.
+- macOS : le binaire est dans `Claude Launcher.app/Contents/MacOS`. Un lien
+  symbolique `~/.local/bin/claude-launcher` est créé depuis les Settings (ce
+  dossier est celui de l'installeur natif de Claude Code, donc en général
+  déjà dans le PATH ; sinon les Settings l'indiquent).
+- Linux : deb/rpm installent le binaire dans `/usr/bin`, rien à faire. Pour
+  AppImage ou un build manuel, même lien `~/.local/bin` que macOS.
+- Settings de l'app : section « Commande terminal » avec l'état (dans le
+  PATH, absent du PATH, binaire introuvable) et un bouton Ajouter / Retirer.
+- Dev : `pnpm cli -- <args>` (cargo run du binaire), ou
+  `cargo build --bin claude-launcher` puis `target\debug\claude-launcher.exe
+  path install` pour l'avoir dans le PATH.
+
+## 5. Tests
+
+- Parsing : sans argument, aide, version, list/--json, start avec nom en un
+  ou plusieurs mots, arguments après `--`, start sans nom, commande inconnue,
+  option inconnue, sous-commandes path.
+- Résolution : casse, espaces, slug, accents, préfixe unique, ambiguïté,
+  introuvable, priorité du match exact sur le préfixe.
+- Env vars : parsing du champ `CLE=valeur; ...`.
+- PATH : ajout/retrait dans une chaîne PATH (idempotent, casse, séparateur
+  final), sans toucher au registre.
+- `reload_if_changed` : profil créé par une seconde instance du store visible
+  dans la première.
+- i18n : chaînes CLI fr et en présentes.
+
+## 6. Limites connues
+
+- Windows : une CLI lancée dans le terminal courant n'est pas détectée comme
+  « CLI ouverte » par le scan de l'app (le scan Windows repose sur le titre du
+  terminal ouvert par l'app, et lire l'environnement de tous les process
+  serait coûteux). macOS/Linux : détectée via `CML_PROFILE_ID`.
+- Le PATH mis à jour n'est vu que par les terminaux ouverts après coup
+  (Windows Terminal doit parfois être relancé entièrement).
