@@ -98,6 +98,13 @@ pub struct AppSettings {
     /// CLI token (see `crate::usage`). Off by default.
     #[serde(default)]
     pub live_usage: bool,
+    /// Color theme of the `claude-launcher` terminal menu (see
+    /// `crate::cli::theme`); unset or unknown means the default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cli_theme: Option<String>,
+    /// Usage bar style of the terminal menu (see `crate::cli::bars`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cli_bars: Option<String>,
 }
 
 fn default_language() -> String {
@@ -135,6 +142,8 @@ impl Default for AppSettings {
             window_opacity: DEFAULT_WINDOW_OPACITY,
             check_updates: true,
             live_usage: false,
+            cli_theme: None,
+            cli_bars: None,
         }
     }
 }
@@ -575,6 +584,13 @@ impl ProfileStore {
         }
 
         next.language = crate::i18n::normalize_language(&next.language).to_string();
+        // The app's settings form does not know the terminal menu choices.
+        if next.cli_theme.is_none() {
+            next.cli_theme = self.settings.cli_theme.clone();
+        }
+        if next.cli_bars.is_none() {
+            next.cli_bars = self.settings.cli_bars.clone();
+        }
 
         let prev = self.settings.clone();
         self.settings = next;
@@ -584,6 +600,18 @@ impl ProfileStore {
         }
 
         Ok(self.settings.clone())
+    }
+
+    /// Remembers the theme and bar style picked in the terminal menu.
+    pub fn set_cli_appearance(&mut self, theme: &str, bars: &str) -> Result<(), ProfileError> {
+        let prev = self.settings.clone();
+        self.settings.cli_theme = Some(theme.to_string());
+        self.settings.cli_bars = Some(bars.to_string());
+        if let Err(err) = self.save() {
+            self.settings = prev;
+            return Err(err);
+        }
+        Ok(())
     }
 
     /// Atomically writes `profiles.json` to disk using a temporary file and rename.
@@ -1095,6 +1123,7 @@ mod tests {
                 window_opacity: 70,
                 check_updates: false,
                 live_usage: false,
+                ..AppSettings::default()
             })
             .unwrap();
         assert!(settings.launch_at_startup);

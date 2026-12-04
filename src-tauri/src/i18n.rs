@@ -197,6 +197,15 @@ pub struct CliStrings {
     pub path_status_off: &'static str,
     pub path_hint_local_bin: &'static str,
     pub tui_folder: &'static str,
+    pub tui_theme: &'static str,
+    pub tui_bars: &'static str,
+    /// Names shown for `cli::theme::THEMES`, in the same order.
+    pub theme_names: [&'static str; 5],
+    /// Names shown for `cli::bars::STYLES`, in the same order.
+    pub bar_names: [&'static str; 5],
+    pub unknown_theme: &'static str,
+    pub unknown_bars: &'static str,
+    pub save_appearance_failed: &'static str,
     pub tui_new_profile: &'static str,
     pub tui_empty: &'static str,
     pub tui_keys: &'static str,
@@ -229,6 +238,11 @@ Usage:
   claude-launcher --help                Show this help
   claude-launcher --version             Show the version
 
+Display options (this run only, any command):
+  --theme <name>   classic, plain, contrast, claude, mono
+  --bars <name>    blocks, thin, precise, dots, brackets
+In the menu, t and b switch theme and usage bars; the choice is remembered.
+
 The profile is matched by name (case-insensitive, quotes optional for names
 with spaces) or by id. Claude Code runs in this terminal; its exit code is
 returned.",
@@ -259,9 +273,16 @@ returned.",
     path_status_off: "claude-launcher is not in your PATH. Run `claude-launcher path install`.",
     path_hint_local_bin: "Note: {dir} is not in your PATH. Add it to your shell profile.",
     tui_folder: "Folder",
+    tui_theme: "Theme",
+    tui_bars: "Bars",
+    theme_names: ["Classic", "Plain", "High contrast", "Claude", "Monochrome"],
+    bar_names: ["Blocks", "Thin", "Precise", "Dots", "Brackets"],
+    unknown_theme: "Unknown theme: {arg}. Themes: {names}",
+    unknown_bars: "Unknown bar style: {arg}. Styles: {names}",
+    save_appearance_failed: "Could not save the display choice: {error}",
     tui_new_profile: "+ New profile",
     tui_empty: "No profile yet: create one below.",
-    tui_keys: "↑↓ select · Enter start · n new · r refresh · q quit",
+    tui_keys: "↑↓ select · Enter start · n new · r refresh · t theme · b bars · q quit",
     tui_created: "Profile \"{name}\" created. Press Enter to start Claude Code.",
     form_title: "New profile",
     form_name: "Name",
@@ -290,6 +311,12 @@ Utilisation :
   claude-launcher path status           Indiquer si elle est dans le PATH
   claude-launcher --help                Afficher cette aide
   claude-launcher --version             Afficher la version
+
+Options d'affichage (pour cette exécution seulement, avec toute commande) :
+  --theme <nom>    classique, sobre, contraste-eleve, claude, monochrome
+  --bars <nom>     blocs, fines, precises, points, crochets
+Dans le menu, t et b changent le thème et les barres d'usage ; le choix est
+retenu.
 
 Le profil est trouvé par son nom (sans tenir compte de la casse, guillemets
 facultatifs pour les noms avec espaces) ou par son identifiant. Claude Code
@@ -321,9 +348,16 @@ tourne dans ce terminal ; son code de sortie est renvoyé.",
     path_status_off: "claude-launcher n'est pas dans le PATH. Lancez `claude-launcher path install`.",
     path_hint_local_bin: "Remarque : {dir} n'est pas dans le PATH. Ajoutez-le au profil de votre shell.",
     tui_folder: "Dossier",
+    tui_theme: "Thème",
+    tui_bars: "Barres",
+    theme_names: ["Classique", "Sobre", "Contraste élevé", "Claude", "Monochrome"],
+    bar_names: ["Blocs", "Fines", "Précises", "Points", "Crochets"],
+    unknown_theme: "Thème inconnu : {arg}. Thèmes : {names}",
+    unknown_bars: "Style de barres inconnu : {arg}. Styles : {names}",
+    save_appearance_failed: "Impossible d'enregistrer le choix d'affichage : {error}",
     tui_new_profile: "+ Nouveau profil",
     tui_empty: "Aucun profil pour l'instant : créez-en un ci-dessous.",
-    tui_keys: "↑↓ choisir · Entrée lancer · n nouveau · r actualiser · q quitter",
+    tui_keys: "↑↓ choisir · Entrée lancer · n nouveau · r actualiser · t thème · b barres · q quitter",
     tui_created: "Profil « {name} » créé. Entrée pour démarrer Claude Code.",
     form_title: "Nouveau profil",
     form_name: "Nom",

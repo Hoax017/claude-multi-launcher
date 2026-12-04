@@ -9,6 +9,7 @@ claude-launcher start <profil> [-- <args claude>]
 claude-launcher list [--json]
 claude-launcher path install|uninstall|status
 claude-launcher --help | --version
+claude-launcher [--theme <nom>] [--bars <nom>]   (une exécution)
 ```
 
 ## 1. Choix d'architecture
@@ -94,21 +95,33 @@ dans l'app sans redémarrage.
 
 ### `claude-launcher` (TUI)
 
-- En-tête : nom, version, dossier courant.
+- En-tête : nom, version, thème et style de barres courants, dossier courant.
 - Liste : pastille dans la couleur du badge (truecolor), nom, statut (Desktop
   ouvert, CLI ouverte), usage 5 h / 7 j si connu, compte CLI. Colonnes
   alignées.
-- Usage : barre fine par fenêtre (`━━━━──────`, 10 cellules) suivie du
-  pourcentage, verte, jaune à partir de 50 %, rouge à partir de 80 %. En
-  fenêtre étroite la barre rétrécit puis disparaît avant que le texte soit
-  coupé.
-- Couleurs : uniquement les couleurs ANSI de base (la palette du terminal
-  décide, fond clair comme sombre), pas de texte grisé. La sélection inverse
-  seulement le nom du profil : un style étendu à toute la ligne faisait
-  dessiner l'email au bout de la ligne sélectionnée dans Windows Terminal.
+- Usage : une barre par fenêtre (10 cellules) suivie du pourcentage, verte,
+  jaune à partir de 50 %, rouge à partir de 80 %. En fenêtre étroite la barre
+  rétrécit puis disparaît avant que le texte soit coupé.
+- Thèmes (`t` passe au suivant) : Sobre (défaut, couleurs ANSI de base, la
+  palette du terminal décide, pas de texte grisé), Classique (accent
+  terracotta, texte secondaire grisé), Contraste élevé, Claude (terracotta
+  seul), Monochrome (gras et inverse seulement).
+- Barres (`b` passe au style suivant) : Fines (défaut, `━━━━──────`), Blocs
+  (`████░░░░░░`), Précises (blocs au huitième de cellule), Points
+  (`●●●○○○`), Crochets (`[###-----]`).
+- Le choix de `t` et `b` est enregistré dans les settings de l'app
+  (`cliTheme` et `cliBars` de `profiles.json`, absents par défaut). Une valeur
+  inconnue revient au défaut ; l'enregistrement des settings depuis l'app,
+  qui ne connaît pas ces champs, les conserve. `--theme <nom>` et
+  `--bars <nom>` s'appliquent à une seule exécution (identifiant ou nom
+  affiché, en français ou en anglais).
+- La sélection inverse seulement le nom du profil : un style étendu à toute
+  la ligne faisait dessiner l'email au bout de la ligne sélectionnée dans
+  Windows Terminal.
 - Dernière ligne : « + Nouveau profil ».
 - Clavier : flèches ou j/k, Entrée lance, `n` nouveau profil, `r`
-  rafraîchir, `q` / Échap / Ctrl+C quitte (code 0 sans lancement).
+  rafraîchir, `t` thème, `b` barres, `q` / Échap / Ctrl+C quitte (code 0
+  sans lancement).
 - Formulaire de création : nom, couleur (6 préréglages de l'app ou hex
   personnalisé), variables d'environnement (`CLE=valeur`, séparées par `;`),
   case « appliquer aussi à Claude Desktop ». Tab / Maj+Tab entre les champs,

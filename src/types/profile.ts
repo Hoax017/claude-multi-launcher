@@ -58,6 +58,10 @@ export interface AppSettings {
   checkUpdates: boolean;
   /** Opt-in: live plan usage from Anthropic's API with each profile's CLI token. */
   liveUsage: boolean;
+  /** Theme of the `claude-launcher` terminal menu, chosen there (kept when omitted). */
+  cliTheme?: string | null;
+  /** Usage bar style of the terminal menu, chosen there (kept when omitted). */
+  cliBars?: string | null;
 }
 
 export interface AppPaths {

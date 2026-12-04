@@ -5,8 +5,9 @@
 //! does not touch the app's single-instance lock.
 
 pub mod args;
-mod bars;
+pub(crate) mod bars;
 pub mod resolve;
+pub(crate) mod theme;
 mod tui;
 
 use std::collections::BTreeMap;
@@ -55,6 +56,32 @@ pub fn run(args: Vec<String>) -> i32 {
     let store = load_store();
     let s = strings_for(store.as_ref().ok());
 
+    // `--theme` and `--bars` apply for this run only; the menu's `t` and `b`
+    // keys save the choice in the settings.
+    let (args, theme_arg) = theme::take_option(args, "--theme");
+    let (args, bars_arg) = theme::take_option(args, "--bars");
+    let settings = store.as_ref().ok().map(|st| st.settings());
+    let theme = match theme_arg {
+        Some(name) => match theme::find(&name) {
+            Some(i) => i,
+            None => {
+                eprintln!("{}", fill(s.unknown_theme, &[("arg", &name), ("names", &theme::names(s))]));
+                return EXIT_USAGE;
+            }
+        },
+        None => theme::from_settings(settings.and_then(|st| st.cli_theme.as_deref())),
+    };
+    let bar_style = match bars_arg {
+        Some(name) => match bars::find(&name) {
+            Some(i) => i,
+            None => {
+                eprintln!("{}", fill(s.unknown_bars, &[("arg", &name), ("names", &bars::names(s))]));
+                return EXIT_USAGE;
+            }
+        },
+        None => bars::from_settings(settings.and_then(|st| st.cli_bars.as_deref())),
+    };
+
     let command = match parse_args(args) {
         Ok(c) => c,
         Err(err) => {
@@ -94,7 +121,7 @@ pub fn run(args: Vec<String>) -> i32 {
                     profile,
                     claude_args,
                 } => run_start(&mut store, &profile, &claude_args, s),
-                CliCommand::Interactive => match tui::run(&mut store, s) {
+                CliCommand::Interactive => match tui::run(&mut store, s, theme, bar_style) {
                     Ok(Some(profile_id)) => launch(&mut store, &profile_id, &[], s),
                     Ok(None) => 0,
                     Err(e) => {
