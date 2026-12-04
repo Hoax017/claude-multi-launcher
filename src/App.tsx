@@ -10,6 +10,7 @@ import { CopyConversationModal } from "./components/CopyConversationModal";
 import { SettingsModal } from "./components/SettingsModal";
 import { TitleBar } from "./components/TitleBar";
 import { VersionBadge } from "./components/VersionBadge";
+import { ReleaseNotesModal } from "./components/ReleaseNotesModal";
 import {
   applyAppearance,
   DEFAULT_WINDOW_BLUR,
@@ -86,6 +87,7 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [installing, setInstalling] = useState<InstallProgress | null>(null);
+  const [notesOpen, setNotesOpen] = useState(false);
 
   // In-app update; falls back to the download link when it does not apply
   // (release without updater files, portable exe, deb or rpm).
@@ -411,7 +413,7 @@ export function App() {
               </button>
               <button
                 type="button"
-                onClick={() => void openReleaseUrl(update.releaseUrl).catch((e) => setErrorMsg(String(e)))}
+                onClick={() => setNotesOpen(true)}
                 className="rounded-md px-2.5 py-1.5 text-neutral-300 hover:bg-white/10 hover:text-white cursor-pointer"
               >
                 {t("update.notes")}
@@ -590,6 +592,14 @@ export function App() {
           setUpdate(found);
         }}
       />
+
+      {update && notesOpen && (
+        <ReleaseNotesModal
+          update={update}
+          onClose={() => setNotesOpen(false)}
+          onOpenOnGitHub={() => void openReleaseUrl(update.releaseUrl).catch((e) => setErrorMsg(String(e)))}
+        />
+      )}
 
       <VersionBadge />
     </div>

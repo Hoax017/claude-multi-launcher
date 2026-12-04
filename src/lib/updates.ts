@@ -15,6 +15,8 @@ export interface UpdateInfo {
   /** Direct link to the installer for this OS (release page if none). */
   downloadUrl: string;
   releaseUrl: string;
+  /** Release notes (Markdown): the commits since the previous version. */
+  notes: string;
 }
 
 /** True when `latest` is a strictly higher dotted version than `current`. */
@@ -68,6 +70,7 @@ export async function checkForUpdate(): Promise<{ current: string; update: Updat
       version: latest,
       downloadUrl: installer?.browser_download_url ?? release.html_url,
       releaseUrl: release.html_url,
+      notes: String(release.body ?? ""),
     },
   };
 }

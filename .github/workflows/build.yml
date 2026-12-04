@@ -42,6 +42,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # Full history and tags: the release notes list the commits since
+          # the previous tag.
+          fetch-depth: 0
 
       - name: Install Linux system dependencies
         if: matrix.name == 'linux'
@@ -118,6 +122,34 @@ jobs:
             echo "No APPLE_ID secret: signing without notarization."
           fi
 
+      # Release notes: the commits since the previous tag, then the install
+      # help. The app shows them before an update (GitHub release body), and
+      # tauri-action copies them into latest.json.
+      - name: Write release notes
+        shell: bash
+        run: |
+          prev="$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)"
+          range="${prev:+$prev..}HEAD"
+          commits="$(git log --no-merges --pretty='- %s (%h)' "$range" | grep -v -E '^- chore: release ' || true)"
+          {
+            echo "RELEASE_BODY<<NOTES_EOF"
+            echo "## Changements"
+            echo
+            if [ -n "$commits" ]; then echo "$commits"; else echo "- Corrections mineures"; fi
+            if [ -n "$prev" ]; then
+              echo
+              echo "Tous les changements : https://github.com/${{ github.repository }}/compare/$prev...${{ github.ref_name }}"
+            fi
+            echo
+            echo "## Installation"
+            echo
+            echo "- Windows : installeur \`-setup.exe\` (NSIS), \`.msi\`, ou version portable \`-portable.exe\`. Une ancienne version installée pour tous les utilisateurs est retirée à l'installation (une demande de droits admin) ; si l'installeur propose de désinstaller d'abord et échoue, choisissez Ne pas désinstaller."
+            echo "- macOS : \`.dmg\` (Apple Silicon et Intel). L'app n'est pas notarisée par Apple : au premier lancement, ouvrez-la une fois, puis Réglages Système > Confidentialité et sécurité > Ouvrir quand même. Si macOS la dit endommagée : \`xattr -dr com.apple.quarantine \"/Applications/Claude Launcher.app\"\`. Sans aucune alerte : \`curl -fsSL https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh | bash\`."
+            echo "- Linux : \`.deb\` (Debian, Ubuntu), \`.rpm\` (Fedora, openSUSE) ou \`.AppImage\`."
+            echo "- Les versions suivantes s'installent depuis l'app (bouton Installer et redémarrer)."
+            echo "NOTES_EOF"
+          } >> "$GITHUB_ENV"
+
       # In-app updates: with the TAURI_SIGNING_PRIVATE_KEY secret (see
       # SIGNING.md), the bundles get signed updater files and the release a
       # latest.json. Without it the build still works, with no in-app update.
@@ -150,11 +182,7 @@ jobs:
           updaterJsonPreferNsis: true
           tagName: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || '' }}
           releaseName: ${{ startsWith(github.ref, 'refs/tags/') && format('Claude Launcher {0}', github.ref_name) || '' }}
-          releaseBody: |
-            Windows : installeur `-setup.exe` (NSIS), `.msi`, ou version portable `-portable.exe`.
-            macOS : `.dmg` (Apple Silicon et Intel). L'app n'est pas notarisée par Apple : au premier lancement, ouvrez-la une fois, puis Réglages Système > Confidentialité et sécurité > Ouvrir quand même. Si macOS la dit endommagée : `xattr -dr com.apple.quarantine "/Applications/Claude Launcher.app"`. Sans aucune alerte : `curl -fsSL https://raw.githubusercontent.com/Hoax017/claude-multi-launcher/main/install.sh | bash`.
-            Les versions suivantes s'installent depuis l'app (bouton Installer et redémarrer).
-            Linux : `.deb` (Debian, Ubuntu), `.rpm` (Fedora, openSUSE) ou `.AppImage`.
+          releaseBody: ${{ env.RELEASE_BODY }}
           releaseDraft: true
           prerelease: false
 
