@@ -5,6 +5,7 @@
 //! does not touch the app's single-instance lock.
 
 pub mod args;
+mod bars;
 pub mod resolve;
 mod theme;
 mod tui;
@@ -55,18 +56,29 @@ pub fn run(args: Vec<String>) -> i32 {
     let store = load_store();
     let s = strings_for(store.as_ref().ok());
 
-    // Hidden option of the color theme proof of concept (see theme.rs).
-    let (args, theme_arg) = theme::take_theme_option(args);
-    let theme_name = theme_arg.or_else(|| std::env::var(theme::THEME_ENV).ok());
-    let theme = match theme_name.as_deref().map(str::trim) {
-        None | Some("") => 0,
-        Some(name) => match theme::find(name) {
-            Some(i) => i,
-            None => {
-                eprintln!("unknown theme: {name} ({})", theme::names());
-                return EXIT_USAGE;
-            }
-        },
+    // Hidden options of the theme and usage bar proofs of concept (see
+    // theme.rs and bars.rs).
+    let (args, theme_arg) = theme::take_option(args, "--theme");
+    let (args, bars_arg) = theme::take_option(args, "--bars");
+    let pick = |arg: Option<String>, env: &str, default: usize, find: fn(&str) -> Option<usize>| {
+        match arg.or_else(|| std::env::var(env).ok()).as_deref().map(str::trim) {
+            None | Some("") => Ok(default),
+            Some(name) => find(name).ok_or_else(|| name.to_string()),
+        }
+    };
+    let theme = match pick(theme_arg, theme::THEME_ENV, theme::DEFAULT_THEME, theme::find) {
+        Ok(i) => i,
+        Err(name) => {
+            eprintln!("unknown theme: {name} ({})", theme::names());
+            return EXIT_USAGE;
+        }
+    };
+    let bar_style = match pick(bars_arg, bars::BARS_ENV, 0, bars::find) {
+        Ok(i) => i,
+        Err(name) => {
+            eprintln!("unknown bar style: {name} ({})", bars::names());
+            return EXIT_USAGE;
+        }
     };
 
     let command = match parse_args(args) {
@@ -108,7 +120,7 @@ pub fn run(args: Vec<String>) -> i32 {
                     profile,
                     claude_args,
                 } => run_start(&mut store, &profile, &claude_args, s),
-                CliCommand::Interactive => match tui::run(&mut store, s, theme) {
+                CliCommand::Interactive => match tui::run(&mut store, s, theme, bar_style) {
                     Ok(Some(profile_id)) => launch(&mut store, &profile_id, &[], s),
                     Ok(None) => 0,
                     Err(e) => {

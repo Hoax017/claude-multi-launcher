@@ -12,8 +12,9 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, List, ListItem, ListState, Paragraph, Wrap};
 use ratatui::{DefaultTerminal, Frame};
 
-use super::theme::{Theme, ACCENT, THEMES};
-use super::{fill, hex_rgb, parse_env_field, profiles_with_status, status_text, usage_text};
+use super::bars;
+use super::theme::{Theme, ACCENT, DEFAULT_THEME, THEMES};
+use super::{fill, hex_rgb, parse_env_field, profiles_with_status, status_text};
 use crate::i18n::CliStrings;
 use crate::profiles::{
     validate_env_vars, validate_hex_color, validate_name, CreateProfileInput, Profile,
@@ -29,9 +30,11 @@ pub fn run(
     store: &mut ProfileStore,
     s: &'static CliStrings,
     theme: usize,
+    bar_style: usize,
 ) -> Result<Option<String>, String> {
     let mut app = App::new(store, s);
     app.theme = theme % THEMES.len();
+    app.bar_style = bar_style % bars::STYLES.len();
     let mut terminal = ratatui::init();
     let result = app.event_loop(&mut terminal);
     ratatui::restore();
@@ -123,6 +126,8 @@ struct App<'a> {
     last_refresh: Instant,
     /// Index in `THEMES`.
     theme: usize,
+    /// Index in `bars::STYLES`.
+    bar_style: usize,
 }
 
 impl<'a> App<'a> {
@@ -142,7 +147,8 @@ impl<'a> App<'a> {
             live: HashMap::new(),
             live_rx,
             last_refresh: Instant::now(),
-            theme: 0,
+            theme: DEFAULT_THEME,
+            bar_style: 0,
         };
         app.refresh();
         app.list.select(Some(0));
@@ -234,6 +240,7 @@ impl<'a> App<'a> {
             }
             KeyCode::Char('n') => self.open_form(),
             KeyCode::Char('t') => self.theme = (self.theme + 1) % THEMES.len(),
+            KeyCode::Char('b') => self.bar_style = (self.bar_style + 1) % bars::STYLES.len(),
             KeyCode::Enter => match self.profiles.get(selected) {
                 Some(p) => return Action::Launch(p.id.clone()),
                 None => self.open_form(),
@@ -371,7 +378,16 @@ impl<'a> App<'a> {
                 Span::styled("✻ ", t.accent),
                 Span::styled("Claude Launcher", t.strong),
                 Span::styled(format!("  v{}", env!("CARGO_PKG_VERSION")), t.muted),
-                Span::styled(format!("   {}: {} (t)", self.s.tui_theme, t.name), t.muted),
+                Span::styled(
+                    format!(
+                        "   {}: {} (t) · {}: {} (b)",
+                        self.s.tui_theme,
+                        t.name,
+                        self.s.tui_bars,
+                        bars::STYLES[self.bar_style]
+                    ),
+                    t.muted,
+                ),
             ]),
             Line::from(vec![
                 Span::styled(format!("{}: ", self.s.tui_folder), t.muted),
@@ -397,7 +413,7 @@ impl<'a> App<'a> {
                     None => Line::default(),
                 };
                 frame.render_widget(Paragraph::new(msg), message);
-                let list = self.profile_list();
+                let list = self.profile_list(body.width as usize);
                 frame.render_stateful_widget(list, body, &mut self.list);
             }
             Screen::Form(form) => {
@@ -412,25 +428,49 @@ impl<'a> App<'a> {
         }
     }
 
-    fn profile_list(&self) -> List<'static> {
+    /// Profiles with aligned columns. The selection only reverses the name:
+    /// a style spread over the whole row made Windows Terminal draw the next
+    /// line (the email) at the end of the selected one.
+    fn profile_list(&self, width: usize) -> List<'static> {
         let s = self.s;
         let t = self.t();
+        let selected = self.list.selected();
+        let name_w = self.profiles.iter().map(|p| text_width(&p.name)).max().unwrap_or(0);
+        let statuses: Vec<String> = self.profiles.iter().map(|p| status_text(p, s)).collect();
+        let status_w = statuses.iter().map(|x| text_width(x)).max().unwrap_or(0);
         let mut items: Vec<ListItem> = self
             .profiles
             .iter()
-            .map(|p| {
+            .zip(statuses)
+            .enumerate()
+            .map(|(i, (p, status))| {
                 let running = matches!(p.status, ProfileStatus::Running { .. }) || p.cli_running;
-                let status = status_text(p, s);
+                let name_style = if selected == Some(i) {
+                    t.strong.patch(t.selection)
+                } else {
+                    t.strong
+                };
                 let mut first = vec![
                     Span::styled("● ", badge_style(t, &p.badge_color)),
-                    Span::styled(p.name.clone(), t.strong),
-                    Span::raw("  "),
-                    Span::styled(status, if running { t.running } else { t.muted }),
+                    Span::styled(p.name.clone(), name_style),
+                    Span::raw(" ".repeat(name_w - text_width(&p.name) + 2)),
+                    Span::styled(status.clone(), if running { t.running } else { t.muted }),
                 ];
-                let usage = usage_text(p, s);
-                if !usage.is_empty() {
-                    first.push(Span::raw("  "));
-                    first.push(Span::styled(usage, t.muted));
+                if let Some(u) = p.usage {
+                    first.push(Span::raw(" ".repeat(status_w - text_width(&status) + 2)));
+                    // Room left once the highlight symbol is drawn; the bars
+                    // shrink, then go, before the text is cut.
+                    let fixed = Line::from(first.clone()).width() + 2;
+                    let mut bar_w = bars::MAX_WIDTH;
+                    let usage = loop {
+                        let spans = self.usage_spans(u, bar_w);
+                        let used = fixed + Line::from(spans.clone()).width();
+                        if used <= width || bar_w == 0 {
+                            break spans;
+                        }
+                        bar_w = if bar_w > bars::MIN_WIDTH { bar_w - 1 } else { 0 };
+                    };
+                    first.extend(usage);
                 }
                 let mut lines = vec![Line::from(first)];
                 if let Some(account) = &p.cli_account {
@@ -439,13 +479,43 @@ impl<'a> App<'a> {
                 ListItem::new(lines)
             })
             .collect();
-        items.push(ListItem::new(Line::from(Span::styled(
-            s.tui_new_profile,
-            t.accent,
-        ))));
-        List::new(items)
-            .highlight_symbol("❯ ")
-            .highlight_style(t.selection)
+        let new_style = if selected == Some(self.profiles.len()) {
+            t.accent.patch(t.selection)
+        } else {
+            t.accent
+        };
+        items.push(ListItem::new(Line::from(Span::styled(s.tui_new_profile, new_style))));
+        List::new(items).highlight_symbol("❯ ")
+    }
+
+    /// "5 h ███░░░░░ 19%   7 j ██████░░ 35%"; `bar_w` 0 leaves the bars out.
+    fn usage_spans(&self, u: PlanUsage, bar_w: usize) -> Vec<Span<'static>> {
+        let t = self.t();
+        let mut spans = Vec::new();
+        for (i, (label, percent)) in [(self.s.five_hours, u.five_hour), (self.s.seven_days, u.seven_day)]
+            .into_iter()
+            .enumerate()
+        {
+            if i > 0 {
+                spans.push(Span::raw("   "));
+            }
+            spans.push(Span::styled(format!("{label} "), t.muted));
+            if bar_w > 0 {
+                let bar = bars::render(self.bar_style, percent, bar_w);
+                let fill = if t.badge_colors {
+                    Style::new().fg(bars::level_color(percent))
+                } else {
+                    Style::new()
+                };
+                spans.push(Span::raw(bar.open));
+                spans.push(Span::styled(bar.filled, fill));
+                spans.push(Span::styled(bar.empty, t.muted));
+                spans.push(Span::raw(bar.close));
+                spans.push(Span::raw(" "));
+            }
+            spans.push(Span::raw(format!("{percent:>3}%")));
+        }
+        spans
     }
 
     fn form_view(&self, form: &Form) -> Paragraph<'static> {
@@ -547,6 +617,10 @@ fn badge_color(hex: &str) -> Color {
         .unwrap_or(ACCENT)
 }
 
+fn text_width(text: &str) -> usize {
+    Line::from(text).width()
+}
+
 /// Badge dot: the profile's color, or plain text in a colorless theme.
 fn badge_style(t: &Theme, hex: &str) -> Style {
     if t.badge_colors {
@@ -646,14 +720,62 @@ mod tests {
     fn t_cycles_themes_and_shows_the_name() {
         let (mut store, dir) = temp_store("theme");
         let mut app = App::new(&mut store, cli_strings("fr"));
-        assert!(screen_text(&mut app).contains("Thème: actuel"));
-        for theme in THEMES.iter().skip(1) {
+        assert!(screen_text(&mut app).contains("Thème: sobre"));
+        for n in 1..=THEMES.len() {
             press(&mut app, KeyCode::Char('t'));
+            let name = THEMES[(DEFAULT_THEME + n) % THEMES.len()].name;
             let text = screen_text(&mut app);
-            assert!(text.contains(&format!("Thème: {}", theme.name)), "{text}");
+            assert!(text.contains(&format!("Thème: {name}")), "{text}");
         }
-        press(&mut app, KeyCode::Char('t'));
-        assert_eq!(app.theme, 0);
+        assert_eq!(app.theme, DEFAULT_THEME);
+        for n in 1..=bars::STYLES.len() {
+            press(&mut app, KeyCode::Char('b'));
+            let name = bars::STYLES[n % bars::STYLES.len()];
+            assert!(screen_text(&mut app).contains(&format!("Barres: {name}")));
+        }
+        drop(app);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn usage_bars_shrink_before_the_text_is_cut() {
+        let (mut store, dir) = temp_store("bars");
+        store
+            .create_profile(CreateProfileInput { name: "Planity".into(), badge_color: None })
+            .unwrap();
+        let mut app = App::new(&mut store, cli_strings("fr"));
+        app.profiles[0].usage = Some(PlanUsage {
+            five_hour: 19,
+            seven_day: 35,
+            sampled_at_ms: 0,
+            live: false,
+            five_hour_resets_at_ms: None,
+            seven_day_resets_at_ms: None,
+        });
+        app.profiles[0].cli_account = Some(crate::account::AccountInfo {
+            email: "someone@example.com".into(),
+            organization_name: None,
+        });
+        let row = |app: &mut App, width: u16| {
+            let mut terminal = Terminal::new(TestBackend::new(width, 12)).unwrap();
+            terminal.draw(|f| app.draw(f)).unwrap();
+            let buffer = terminal.backend().buffer().clone();
+            let rows: Vec<String> = buffer
+                .content()
+                .chunks(width as usize)
+                .map(|r| r.iter().map(|c| c.symbol()).collect::<String>())
+                .collect();
+            (rows[3].trim_end().to_string(), rows[4].trim_end().to_string())
+        };
+        let (wide, email) = row(&mut app, 100);
+        assert!(wide.contains("5 h ██░░░░░░░░  19%"), "{wide}");
+        assert!(wide.contains("7 j ████░░░░░░  35%"), "{wide}");
+        // The email stays on its own line under the selected profile.
+        assert_eq!(email, "    someone@example.com");
+        let (narrow, _) = row(&mut app, 60);
+        assert!(narrow.ends_with("35%"), "{narrow}");
+        let (tiny, _) = row(&mut app, 44);
+        assert!(!tiny.contains('█') && tiny.ends_with("35%"), "{tiny}");
         drop(app);
         let _ = std::fs::remove_dir_all(dir);
     }

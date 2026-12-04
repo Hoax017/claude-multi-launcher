@@ -1,7 +1,6 @@
 //! Color themes of the interactive menu, to compare readability.
 //!
-//! Proof of concept: the current look stays the default. Another theme is
-//! picked with `CLAUDE_LAUNCHER_THEME=<name>` or the hidden option
+//! Proof of concept: `sobre` is the default. Another theme is picked with `CLAUDE_LAUNCHER_THEME=<name>` or the hidden option
 //! `--theme <name>`, and `t` cycles through them in the menu.
 
 use ratatui::style::{Color, Modifier, Style};
@@ -10,6 +9,9 @@ use ratatui::style::{Color, Modifier, Style};
 pub const ACCENT: Color = Color::Rgb(0xD9, 0x77, 0x57);
 
 pub const THEME_ENV: &str = "CLAUDE_LAUNCHER_THEME";
+
+/// Index in `THEMES` of the theme chosen by the user: `sobre`.
+pub const DEFAULT_THEME: usize = 1;
 
 /// Every style the menu draws with. `muted` replaces the dim text, which is
 /// the hardest to read on most terminals.
@@ -40,7 +42,7 @@ const PLAIN_REVERSED: Style = Style::new()
     .add_modifier(Modifier::REVERSED.union(Modifier::BOLD));
 
 pub const THEMES: [Theme; 5] = [
-    // Look shipped so far, kept as the default until a theme is chosen.
+    // First look shipped, before `sobre` was chosen.
     Theme {
         name: "actuel",
         accent: Style::new().fg(ACCENT),
@@ -121,9 +123,11 @@ pub fn names() -> String {
     THEMES.iter().map(|t| t.name).collect::<Vec<_>>().join(", ")
 }
 
-/// Removes `--theme <name>` or `--theme=<name>` from the arguments. Only
-/// options before `--` count, the rest belongs to claude.
-pub fn take_theme_option(args: Vec<String>) -> (Vec<String>, Option<String>) {
+/// Removes `<flag> <value>` or `<flag>=<value>` from the arguments (hidden
+/// options `--theme` and `--bars`). Only options before `--` count, the rest
+/// belongs to claude.
+pub fn take_option(args: Vec<String>, flag: &str) -> (Vec<String>, Option<String>) {
+    let with_value = format!("{flag}=");
     let mut rest = Vec::with_capacity(args.len());
     let mut theme = None;
     let mut iter = args.into_iter();
@@ -133,9 +137,9 @@ pub fn take_theme_option(args: Vec<String>) -> (Vec<String>, Option<String>) {
             rest.extend(iter);
             break;
         }
-        if arg == "--theme" {
+        if arg == flag {
             theme = Some(iter.next().unwrap_or_default());
-        } else if let Some(value) = arg.strip_prefix("--theme=") {
+        } else if let Some(value) = arg.strip_prefix(&with_value) {
             theme = Some(value.to_string());
         } else {
             rest.push(arg);
@@ -153,8 +157,8 @@ mod tests {
     }
 
     #[test]
-    fn current_look_stays_the_default() {
-        assert_eq!(THEMES[0].name, "actuel");
+    fn sobre_is_the_default() {
+        assert_eq!(THEMES[DEFAULT_THEME].name, "sobre");
         assert_eq!(find("Sobre"), Some(1));
         assert_eq!(find(" mono "), Some(4));
         assert_eq!(find("rainbow"), None);
@@ -163,15 +167,15 @@ mod tests {
     #[test]
     fn theme_option_is_taken_out_of_the_arguments() {
         assert_eq!(
-            take_theme_option(strings(&["--theme", "mono"])),
+            take_option(strings(&["--theme", "mono"]), "--theme"),
             (vec![], Some("mono".into()))
         );
         assert_eq!(
-            take_theme_option(strings(&["list", "--theme=claude"])),
+            take_option(strings(&["list", "--theme=claude"]), "--theme"),
             (strings(&["list"]), Some("claude".into()))
         );
         assert_eq!(
-            take_theme_option(strings(&["start", "perso", "--", "--theme", "x"])),
+            take_option(strings(&["start", "perso", "--", "--theme", "x"]), "--theme"),
             (strings(&["start", "perso", "--", "--theme", "x"]), None)
         );
     }
