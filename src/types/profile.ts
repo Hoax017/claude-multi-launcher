@@ -62,6 +62,8 @@ export interface AppSettings {
   cliTheme?: string | null;
   /** Usage bar style of the terminal menu, chosen there (kept when omitted). */
   cliBars?: string | null;
+  /** The user removed the terminal command: the app does not add it back (kept when omitted). */
+  cliCommandOptOut?: boolean;
 }
 
 export interface AppPaths {

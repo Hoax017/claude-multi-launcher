@@ -427,15 +427,33 @@ fn get_cli_command_status() -> cli_path::CliPathStatus {
 }
 
 #[tauri::command]
-fn install_cli_command() -> Result<cli_path::CliPathStatus, String> {
+fn install_cli_command(state: State<'_, AppState>) -> Result<cli_path::CliPathStatus, String> {
     cli_path::install()?;
+    lock_store(&state)?.set_cli_command_opt_out(false).map_err(|e| e.to_string())?;
     Ok(cli_path::status())
 }
 
 #[tauri::command]
-fn uninstall_cli_command() -> Result<cli_path::CliPathStatus, String> {
+fn uninstall_cli_command(state: State<'_, AppState>) -> Result<cli_path::CliPathStatus, String> {
     cli_path::uninstall()?;
+    lock_store(&state)?.set_cli_command_opt_out(true).map_err(|e| e.to_string())?;
     Ok(cli_path::status())
+}
+
+/// Puts the `claude-launcher` terminal command in place at launch, unless the
+/// user removed it. In the background: checking the PATH may start a shell.
+fn auto_install_cli_command(app: &AppHandle) {
+    let opt_out = app
+        .state::<AppState>()
+        .store
+        .lock()
+        .map(|store| store.settings().cli_command_opt_out)
+        .unwrap_or(true);
+    if !opt_out {
+        std::thread::spawn(|| {
+            cli_path::auto_install();
+        });
+    }
 }
 
 #[tauri::command]
@@ -548,6 +566,7 @@ pub fn run() {
             #[cfg(windows)]
             start_window_icon_loop(app.handle().clone());
             start_live_usage_loop(app.handle().clone());
+            auto_install_cli_command(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| match event {

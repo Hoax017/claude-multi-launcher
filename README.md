@@ -72,7 +72,7 @@ After that, new versions install from the app itself (**Install and restart**).
 
 ## Terminal command
 
-The installers add `claude-launcher` to your PATH (on macOS and with the AppImage: **Settings > Terminal command** in the app). Open a new terminal, go to a project folder, then:
+The installers add `claude-launcher` to your PATH. On macOS and with the AppImage, the app adds it when it starts (removing it in **Settings > Terminal command** keeps it off). Open a new terminal, go to a project folder, then:
 
 ```bash
 claude-launcher                  # interactive menu: pick or create a profile

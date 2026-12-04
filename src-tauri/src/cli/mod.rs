@@ -360,6 +360,12 @@ fn run_path(action: PathAction, s: &CliStrings) -> i32 {
         PathAction::Install => cli_path::install(),
         PathAction::Uninstall => cli_path::uninstall(),
     };
+    if result.is_ok() {
+        // Removed by hand: the app must not add it back at its next launch.
+        if let Ok(mut store) = load_store() {
+            let _ = store.set_cli_command_opt_out(matches!(action, PathAction::Uninstall));
+        }
+    }
     match result {
         Ok((change, dir)) => {
             let dir = dir_text(&dir);

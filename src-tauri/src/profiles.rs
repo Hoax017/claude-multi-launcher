@@ -105,6 +105,11 @@ pub struct AppSettings {
     /// Usage bar style of the terminal menu (see `crate::cli::bars`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cli_bars: Option<String>,
+    /// The user removed the `claude-launcher` terminal command (Settings or
+    /// `claude-launcher path uninstall`): the app no longer adds it back at
+    /// launch (see `crate::cli_path::auto_install`).
+    #[serde(default)]
+    pub cli_command_opt_out: bool,
 }
 
 fn default_language() -> String {
@@ -144,6 +149,7 @@ impl Default for AppSettings {
             live_usage: false,
             cli_theme: None,
             cli_bars: None,
+            cli_command_opt_out: false,
         }
     }
 }
@@ -569,6 +575,16 @@ impl ProfileStore {
         &self.settings
     }
 
+    /// Records whether the user removed the terminal command, so the app does
+    /// not add it back at launch.
+    pub fn set_cli_command_opt_out(&mut self, opt_out: bool) -> Result<(), ProfileError> {
+        if self.settings.cli_command_opt_out == opt_out {
+            return Ok(());
+        }
+        self.settings.cli_command_opt_out = opt_out;
+        self.save()
+    }
+
     /// Validates and persists updated launcher settings.
     pub fn update_settings(&mut self, mut next: AppSettings) -> Result<AppSettings, ProfileError> {
         if let Some(ref master_id) = next.master_profile_id {
@@ -591,6 +607,7 @@ impl ProfileStore {
         if next.cli_bars.is_none() {
             next.cli_bars = self.settings.cli_bars.clone();
         }
+        next.cli_command_opt_out = self.settings.cli_command_opt_out;
 
         let prev = self.settings.clone();
         self.settings = next;

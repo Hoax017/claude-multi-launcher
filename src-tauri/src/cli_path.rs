@@ -7,7 +7,11 @@
 //! - macOS / Linux: a symbolic link `~/.local/bin/claude-launcher` points at
 //!   the binary (the folder the Claude Code installer also uses); an
 //!   AppImage gets a copy instead. Linux packages (deb, rpm) already install
-//!   the binary in `/usr/bin`.
+//!   the binary in `/usr/bin`. The app adds the link at launch unless the
+//!   user removed it (`AppSettings::cli_command_opt_out`). When new
+//!   terminals would not have `~/.local/bin` in their PATH, a marked line is
+//!   added to `~/.zshrc` (or the bash startup file), and taken out again with
+//!   the link.
 
 use std::path::{Path, PathBuf};
 
@@ -98,6 +102,46 @@ pub fn path_with_dir_removed(path: &str, dir: &str) -> Option<String> {
             .collect::<Vec<_>>()
             .join(";"),
     )
+}
+
+// ---- Shell startup file (macOS / Linux) --------------------------------
+
+/// First line of the block added to the shell startup file, used to find it.
+pub const RC_MARKER: &str = "# Added by Claude Launcher: the claude-launcher command";
+const RC_EXPORT: &str = "export PATH=\"$HOME/.local/bin:$PATH\"";
+
+/// `content` with the PATH block appended, or `None` when it is already there.
+pub fn rc_with_path_block(content: &str) -> Option<String> {
+    if content.lines().any(|l| l.trim() == RC_MARKER) {
+        return None;
+    }
+    let mut next = content.to_string();
+    if !next.is_empty() && !next.ends_with('\n') {
+        next.push('\n');
+    }
+    if !next.is_empty() {
+        next.push('\n');
+    }
+    next.push_str(RC_MARKER);
+    next.push('\n');
+    next.push_str(RC_EXPORT);
+    next.push('\n');
+    Some(next)
+}
+
+/// `content` without the PATH block, or `None` when it was absent.
+pub fn rc_without_path_block(content: &str) -> Option<String> {
+    let lines: Vec<&str> = content.split_inclusive('\n').collect();
+    let start = lines.iter().position(|l| l.trim() == RC_MARKER)?;
+    let mut end = start + 1;
+    if lines.get(end).is_some_and(|l| l.trim() == RC_EXPORT) {
+        end += 1;
+    }
+    // The blank line written before the block goes too.
+    let start = if start > 0 && lines[start - 1].trim().is_empty() { start - 1 } else { start };
+    let mut next: String = lines[..start].concat();
+    next.push_str(&lines[end..].concat());
+    Some(next)
 }
 
 // ---- Windows ------------------------------------------------------------
@@ -280,6 +324,49 @@ mod platform {
             || shell_path().is_some_and(|p| std::env::split_paths(&p).any(|e| e == dir))
     }
 
+    /// Startup file of the user's shell, read by new terminals: zsh and bash
+    /// only (other shells get the hint shown by Settings and the command).
+    fn shell_rc() -> Option<PathBuf> {
+        let shell = std::env::var("SHELL").unwrap_or_default();
+        let mut name = shell.rsplit('/').next().unwrap_or_default();
+        // An app started from the Finder may have no SHELL: zsh is macOS's default.
+        if name.is_empty() && cfg!(target_os = "macos") {
+            name = "zsh";
+        }
+        let home = dirs::home_dir()?;
+        match name {
+            "zsh" => {
+                let dir = std::env::var_os("ZDOTDIR").map(PathBuf::from).unwrap_or(home);
+                Some(dir.join(".zshrc"))
+            }
+            "bash" if cfg!(target_os = "macos") => Some(home.join(".bash_profile")),
+            "bash" => Some(home.join(".bashrc")),
+            _ => None,
+        }
+    }
+
+    /// Adds `~/.local/bin` to the PATH in the shell startup file when new
+    /// terminals would not have it.
+    fn ensure_dir_in_shell_path(dir: &Path) {
+        if in_user_path(dir) {
+            return;
+        }
+        let Some(rc) = shell_rc() else { return };
+        let content = fs::read_to_string(&rc).unwrap_or_default();
+        if let Some(next) = rc_with_path_block(&content) {
+            let _ = fs::write(&rc, next);
+        }
+    }
+
+    /// Takes out the block added by `ensure_dir_in_shell_path`, if any.
+    fn remove_dir_from_shell_path() {
+        let Some(rc) = shell_rc() else { return };
+        let Ok(content) = fs::read_to_string(&rc) else { return };
+        if let Some(next) = rc_without_path_block(&content) {
+            let _ = fs::write(&rc, next);
+        }
+    }
+
     /// True when `link` is a symbolic link to `binary`.
     fn links_to(link: &Path, binary: &Path) -> bool {
         fs::read_link(link).is_ok_and(|target| target == binary)
@@ -329,6 +416,7 @@ mod platform {
         let dir = link_dir().ok_or("Home folder not found.")?;
         let target = dir.join(CLI_BINARY_NAME);
         if binary == target || (!is_appimage() && links_to(&target, &binary)) {
+            ensure_dir_in_shell_path(&dir);
             return Ok((PathChange::AlreadyPresent, dir));
         }
         fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -348,7 +436,45 @@ mod platform {
         } else {
             std::os::unix::fs::symlink(&binary, &target).map_err(|e| e.to_string())?;
         }
+        ensure_dir_in_shell_path(&dir);
         Ok((PathChange::Added, dir))
+    }
+
+    /// True when this program runs from where it is installed for good: a
+    /// `.app` bundle outside a mounted disk image or App Translocation on
+    /// macOS, an AppImage on Linux. Not a dev build (`target/debug`), whose
+    /// link would replace the installed command (nor a bundle built
+    /// there). deb and rpm packages
+    /// install the command themselves.
+    fn installed_for_good() -> bool {
+        if is_appimage() {
+            return true;
+        }
+        if !cfg!(target_os = "macos") {
+            return false;
+        }
+        let Some(exe) = std::env::current_exe().ok().and_then(|e| e.canonicalize().ok()) else {
+            return false;
+        };
+        let text = exe.to_string_lossy();
+        text.contains(".app/Contents/MacOS/")
+            && !text.starts_with("/Volumes/")
+            && !text.contains("/AppTranslocation/")
+            && !text.contains("/target/")
+    }
+
+    pub fn auto_install() -> Option<PathChange> {
+        if !installed_for_good() {
+            return None;
+        }
+        // Already in place: skip `install`, whose status check starts the
+        // user's login shell.
+        if let (Some(binary), Some(dir)) = (cli_binary(), link_dir()) {
+            if !is_appimage() && links_to(&dir.join(CLI_BINARY_NAME), &binary) {
+                return Some(PathChange::AlreadyPresent);
+            }
+        }
+        install().ok().map(|(change, _)| change)
     }
 
     pub fn uninstall() -> Result<(PathChange, PathBuf), String> {
@@ -367,10 +493,26 @@ mod platform {
             return Ok((PathChange::NotPresent, dir));
         }
         fs::remove_file(&target).map_err(|e| e.to_string())?;
+        remove_dir_from_shell_path();
         Ok((PathChange::Removed, dir))
     }
 }
 
+#[cfg(windows)]
+mod auto {
+    /// The Windows installer adds the command itself (`windows/hooks.nsh`).
+    pub fn auto_install() -> Option<super::PathChange> {
+        None
+    }
+}
+#[cfg(not(windows))]
+use platform as auto;
+
+/// Called at app launch: puts the terminal command in place (or points the
+/// link at the current app after a move or an update) when the app is
+/// installed for good. Linux packages and Windows installers do it
+/// themselves. Returns `None` when nothing was tried.
+pub use auto::auto_install;
 pub use platform::{install, status, uninstall};
 
 #[cfg(test)]
@@ -402,6 +544,27 @@ mod tests {
         );
         assert_eq!(path_with_dir_removed(r"C:\a;C:\b", dir), None);
         assert_eq!(path_with_dir_removed(dir, dir).as_deref(), Some(""));
+    }
+
+    #[test]
+    fn adds_the_rc_block_once() {
+        let added = rc_with_path_block("alias ll='ls -l'").unwrap();
+        assert_eq!(
+            added,
+            format!("alias ll='ls -l'\n\n{RC_MARKER}\n{RC_EXPORT}\n")
+        );
+        assert_eq!(rc_with_path_block(&added), None);
+        assert_eq!(rc_with_path_block("").unwrap(), format!("{RC_MARKER}\n{RC_EXPORT}\n"));
+    }
+
+    #[test]
+    fn removes_the_rc_block_and_keeps_the_rest() {
+        let original = "export A=1\n";
+        let added = rc_with_path_block(original).unwrap();
+        assert_eq!(rc_without_path_block(&added).as_deref(), Some(original));
+        let middle = format!("a\n{RC_MARKER}\n{RC_EXPORT}\nb\n");
+        assert_eq!(rc_without_path_block(&middle).as_deref(), Some("a\nb\n"));
+        assert_eq!(rc_without_path_block("export PATH=\"$HOME/.local/bin:$PATH\"\n"), None);
     }
 
     #[test]
