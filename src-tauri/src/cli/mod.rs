@@ -6,6 +6,7 @@
 
 pub mod args;
 pub mod resolve;
+mod theme;
 mod tui;
 
 use std::collections::BTreeMap;
@@ -54,6 +55,20 @@ pub fn run(args: Vec<String>) -> i32 {
     let store = load_store();
     let s = strings_for(store.as_ref().ok());
 
+    // Hidden option of the color theme proof of concept (see theme.rs).
+    let (args, theme_arg) = theme::take_theme_option(args);
+    let theme_name = theme_arg.or_else(|| std::env::var(theme::THEME_ENV).ok());
+    let theme = match theme_name.as_deref().map(str::trim) {
+        None | Some("") => 0,
+        Some(name) => match theme::find(name) {
+            Some(i) => i,
+            None => {
+                eprintln!("unknown theme: {name} ({})", theme::names());
+                return EXIT_USAGE;
+            }
+        },
+    };
+
     let command = match parse_args(args) {
         Ok(c) => c,
         Err(err) => {
@@ -93,7 +108,7 @@ pub fn run(args: Vec<String>) -> i32 {
                     profile,
                     claude_args,
                 } => run_start(&mut store, &profile, &claude_args, s),
-                CliCommand::Interactive => match tui::run(&mut store, s) {
+                CliCommand::Interactive => match tui::run(&mut store, s, theme) {
                     Ok(Some(profile_id)) => launch(&mut store, &profile_id, &[], s),
                     Ok(None) => 0,
                     Err(e) => {
