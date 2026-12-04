@@ -2,6 +2,7 @@ use std::time::Duration;
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::image::Image;
 use tauri::{AppHandle, Emitter, Manager};
 
 use crate::account::AccountInfo;
@@ -254,6 +255,35 @@ fn switch_next_from_tray(app: &AppHandle) {
     }
 }
 
+/// Debug builds only: draws an orange dot in the bottom-right corner of the
+/// tray icon, cut out from it by a transparent ring, so the dev launcher is
+/// told apart from the installed one. Release builds keep the icon as is.
+fn mark_dev_build(icon: Image<'static>) -> Image<'static> {
+    if !cfg!(debug_assertions) {
+        return icon;
+    }
+    let (w, h) = (icon.width(), icon.height());
+    let mut rgba = icon.rgba().to_vec();
+    let side = w.min(h) as f32;
+    let radius = side * 0.24;
+    let ring = side * 0.07;
+    let (cx, cy) = (w as f32 - radius - 0.5, h as f32 - radius - 0.5);
+    for y in 0..h {
+        for x in 0..w {
+            let dx = x as f32 + 0.5 - cx;
+            let dy = y as f32 + 0.5 - cy;
+            let dist = (dx * dx + dy * dy).sqrt();
+            let i = ((y * w + x) * 4) as usize;
+            if dist <= radius {
+                rgba[i..i + 4].copy_from_slice(&[0xF5, 0x9E, 0x0B, 0xFF]);
+            } else if dist <= radius + ring {
+                rgba[i + 3] = 0;
+            }
+        }
+    }
+    Image::new_owned(rgba, w, h)
+}
+
 /// Initializes the System Tray icon, dynamic menu, click handlers, and status polling.
 pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     let (profiles, lang) = collect_live_profiles(app).unwrap_or_default();
@@ -264,9 +294,9 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
     // macOS menu bar: monochrome template icon, tinted by the system for
     // light and dark menu bars.
     #[cfg(target_os = "macos")]
-    let builder = builder.icon_templated(tauri::include_image!("icons/tray-template@2x.png"));
+    let builder = builder.icon_templated(mark_dev_build(tauri::include_image!("icons/tray-template@2x.png")));
     #[cfg(not(target_os = "macos"))]
-    let builder = builder.icon(tauri::include_image!("icons/tray.png"));
+    let builder = builder.icon(mark_dev_build(tauri::include_image!("icons/tray.png")));
 
     builder
         .tooltip(format_tray_tooltip(&profiles, strings))

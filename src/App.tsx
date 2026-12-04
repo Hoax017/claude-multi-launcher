@@ -9,6 +9,7 @@ import { CliLaunchModal, folderName } from "./components/CliLaunchModal";
 import { CopyConversationModal } from "./components/CopyConversationModal";
 import { SettingsModal } from "./components/SettingsModal";
 import { TitleBar } from "./components/TitleBar";
+import { VersionBadge } from "./components/VersionBadge";
 import {
   applyAppearance,
   DEFAULT_WINDOW_BLUR,
@@ -562,6 +563,8 @@ export function App() {
           setUpdate(found);
         }}
       />
+
+      <VersionBadge />
     </div>
   );
 }
