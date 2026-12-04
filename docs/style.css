@@ -250,3 +250,30 @@ footer a { color: var(--muted); }
 .js .reveal { opacity: 0; transform: translateY(24px); transition: opacity 0.7s ease var(--d, 0s), transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) var(--d, 0s); }
 .js .reveal.in { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) { .js .reveal { opacity: 1; transform: none; } }
+
+/* Terminal command: animated terminal */
+.cli-cmds { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 12px; }
+.cli-cmds li { display: grid; gap: 4px; }
+.cli-cmds li > code { justify-self: start; color: var(--text); }
+.cli-cmds li > span { color: var(--muted); font-size: 0.95rem; }
+.cli-note { font-size: 0.95rem !important; }
+kbd { font-family: var(--mono); font-size: 0.85em; border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 5px; padding: 0 0.35em; background: var(--card); color: var(--text); }
+.term { border: 1px solid var(--line-2); border-radius: 14px; background: #0c0c0e; box-shadow: 0 30px 70px rgba(0,0,0,0.5); overflow: hidden; min-width: 0; container-type: inline-size; }
+.term-bar { display: flex; align-items: center; gap: 7px; padding: 11px 14px; border-bottom: 1px solid var(--line); background: #141416; }
+.term-bar span { width: 11px; height: 11px; border-radius: 50%; background: #3a3a40; }
+.term-bar b { margin-left: 10px; font: 500 0.75rem var(--mono); color: var(--dim); }
+.term-body { margin: 0; padding: 16px 18px; height: 300px; overflow: hidden; font: clamp(0.5rem, 2.25cqi, 0.8rem)/1.55 var(--mono); color: #d4d4d4; white-space: pre; }
+.term-body .p { color: #6ee7b7; }
+.term-body .d { color: var(--dim); }
+.term-body .b { font-weight: 700; color: #fafafa; }
+.term-body .a { color: var(--terracotta); }
+.term-body .sel { background: rgba(255,255,255,0.08); }
+.term-body .g { color: #4ade80; }
+.term-body .y { color: #facc15; }
+.term-body .r { color: #f87171; }
+.term-body .c1 { color: var(--terracotta); }
+.term-body .c2 { color: #60a5fa; }
+.term-body .c3 { color: #34d399; }
+.term-body .cur { display: inline-block; width: 0.6em; background: #d4d4d4; animation: term-blink 1s steps(1) infinite; }
+@keyframes term-blink { 50% { opacity: 0; } }
+@media (max-width: 520px) { .term-body { padding: 12px; height: 230px; } }

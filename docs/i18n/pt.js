@@ -123,5 +123,13 @@
   "js.version": "Versão {v}",
   "js.published": "publicada em {d}",
   "js.notes": "notas da versão",
-  "js.allReleases": "todas as releases"
+  "js.allReleases": "todas as releases",
+  "cli.eyebrow": "Comando de terminal",
+  "cli.title": "Claude Code, <span class=\"grad\">de qualquer pasta.</span>",
+  "cli.text": "Digite <code>claude-launcher</code> na pasta de um projeto: escolha um perfil e o Claude Code abre ali mesmo, no mesmo terminal, com a conta certa.",
+  "cli.c1": "Menu interativo: perfis, status e uso. Crie um perfil sem sair do terminal.",
+  "cli.c2": "Inicia um perfil diretamente. Um nome desconhecido lista os perfis e sai com erro.",
+  "cli.c3": "Lista os perfis, ou <code>--json</code> para seus scripts.",
+  "cli.note": "Os instaladores adicionam o comando ao seu PATH. No menu, <kbd>t</kbd> e <kbd>b</kbd> mudam as cores e as barras de uso.",
+  "cli.termAlt": "Terminal animado: claude-launcher abre um menu de perfis do Claude e depois inicia o Claude Code com o perfil escolhido"
 };
