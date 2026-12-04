@@ -50,3 +50,18 @@ Pas encore câblé : dépend du fournisseur choisi.
 SmartScreen : même signé, l'avertissement disparaît seulement quand le certificat a assez de téléchargements (réputation). Les certificats EV ne donnent plus de passe-droit.
 
 Tauri signe via `bundle.windows.signCommand` (commande appelée sur chaque `.exe` / `.msi`).
+
+## Mises à jour dans l'app (tauri-plugin-updater)
+
+Indépendant de la signature Apple ou Windows : chaque mise à jour est signée avec une clé minisign, et l'app refuse un fichier qui ne correspond pas à la clé publique de `plugins.updater.pubkey` (`src-tauri/tauri.conf.json`).
+
+1. La paire de clés existe déjà : `~/.tauri/claude-launcher.key` (privée, sans mot de passe) et `~/.tauri/claude-launcher.key.pub` (publique, déjà dans `tauri.conf.json`).
+2. Ajouter le contenu de la clé privée en secret du dépôt :
+   `gh secret set TAURI_SIGNING_PRIVATE_KEY < ~/.tauri/claude-launcher.key`
+   (`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` seulement si la clé a un mot de passe.)
+3. Sauvegarder la clé privée hors de la machine (gestionnaire de mots de passe). Si elle est perdue, les versions installées ne peuvent plus se mettre à jour depuis l'app : il faudrait une nouvelle clé et une réinstallation à la main.
+
+Avec le secret, la CI ajoute `--config src-tauri/tauri.updater.conf.json` (`createUpdaterArtifacts`), signe les bundles et publie `latest.json` dans la release. Sans le secret, le build marche, sans mise à jour dans l'app.
+
+Build local avec les fichiers de mise à jour :
+`$env:TAURI_SIGNING_PRIVATE_KEY = Get-Content -Raw ~/.tauri/claude-launcher.key; pnpm tauri build --config src-tauri/tauri.updater.conf.json`

@@ -55,7 +55,15 @@ Personal, work, client: switching between Claude accounts means logging out and 
 | Windows 10 / 11 (x64) | [Installer (.exe)](https://github.com/Hoax017/claude-multi-launcher/releases/latest/download/Claude-Launcher-windows-setup.exe) · [MSI](https://github.com/Hoax017/claude-multi-launcher/releases/latest/download/Claude-Launcher-windows.msi) · [Portable](https://github.com/Hoax017/claude-multi-launcher/releases/latest/download/Claude-Launcher-windows-portable.exe) |
 | macOS (Apple Silicon and Intel) | [Universal DMG](https://github.com/Hoax017/claude-multi-launcher/releases/latest/download/Claude-Launcher-macos.dmg) |
 
-The Windows installer needs no admin rights. On macOS the app is not signed yet: on first launch, open **System Settings > Privacy & Security** and click **Open Anyway**, or run `xattr -cr "/Applications/Claude Launcher.app"`.
+The Windows installer needs no admin rights, and a new version installs over the old one. On macOS the app is not notarized by Apple yet. The quickest install, with no warning at all:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Hoax017/claude-multi-launcher/main/install.sh | bash
+```
+
+With the `.dmg` instead, macOS blocks the first launch: open **System Settings > Privacy & Security** and click **Open Anyway**. If macOS says the app is damaged, run `xattr -dr com.apple.quarantine "/Applications/Claude Launcher.app"`.
+
+After that, new versions install from the app itself (**Install and restart**).
 
 ## FAQ
 

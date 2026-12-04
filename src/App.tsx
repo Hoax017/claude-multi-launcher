@@ -17,7 +17,9 @@ import {
 } from "./lib/appearance";
 import {
   checkForUpdate,
+  installUpdate,
   openReleaseUrl,
+  type InstallProgress,
   UPDATE_CHECK_INTERVAL_MS,
   type UpdateInfo,
 } from "./lib/updates";
@@ -83,6 +85,23 @@ export function App() {
   }, []);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [installing, setInstalling] = useState<InstallProgress | null>(null);
+
+  // In-app update; falls back to the download link when it does not apply
+  // (release without updater files, portable exe, deb or rpm).
+  const handleInstallUpdate = async (info: UpdateInfo) => {
+    setInstalling({ phase: "downloading", percent: null });
+    try {
+      const installed = await installUpdate(setInstalling);
+      if (!installed) {
+        setInstalling(null);
+        await openReleaseUrl(info.downloadUrl);
+      }
+    } catch (err) {
+      setInstalling(null);
+      setErrorMsg(`${t("update.failed")} ${String(err)}`);
+    }
+  };
 
   // Update check at startup, then every 24 h while the app keeps running.
   useEffect(() => {
@@ -378,10 +397,17 @@ export function App() {
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={() => void openReleaseUrl(update.downloadUrl).catch((e) => setErrorMsg(String(e)))}
-                className="rounded-md bg-[#D97757] px-3 py-1.5 font-semibold text-white hover:bg-[#c56748] cursor-pointer"
+                disabled={installing !== null}
+                onClick={() => void handleInstallUpdate(update)}
+                className="rounded-md bg-[#D97757] px-3 py-1.5 font-semibold text-white hover:bg-[#c56748] cursor-pointer disabled:cursor-default disabled:opacity-80"
               >
-                {t("update.download")}
+                {installing === null
+                  ? t("update.install")
+                  : installing.phase === "installing"
+                    ? t("update.installing")
+                    : installing.percent === null
+                      ? t("update.downloading")
+                      : `${t("update.downloading")} ${installing.percent} %`}
               </button>
               <button
                 type="button"
@@ -392,11 +418,12 @@ export function App() {
               </button>
               <button
                 type="button"
+                disabled={installing !== null}
                 onClick={() => {
                   localStorage.setItem("dismissedUpdate", update.version);
                   setUpdate(null);
                 }}
-                className="rounded-md px-2.5 py-1.5 text-neutral-400 hover:bg-white/10 hover:text-white cursor-pointer"
+                className="rounded-md px-2.5 py-1.5 text-neutral-400 hover:bg-white/10 hover:text-white cursor-pointer disabled:cursor-default disabled:opacity-50"
               >
                 {t("update.later")}
               </button>
