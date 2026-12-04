@@ -42,6 +42,7 @@
       "icons/icon.ico"
     ],
     "macOS": {
+      "signingIdentity": "-",
       "minimumSystemVersion": "11.0",
       "dmg": {
         "background": "dmg/background.png",
@@ -61,8 +62,19 @@
     },
     "windows": {
       "nsis": {
-        "installMode": "both",
+        "installMode": "currentUser",
         "installerHooks": "./windows/hooks.nsh"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDYyNTc3N0ZDRkM5MUI3QkMKUldTOHQ1SDgvSGRYWXJzcWdJVWQ2M0tBNWY0LzFtTXhhRXNMWlo0OS8xKzVSNUJGdVJ5Tlppd0EK",
+      "endpoints": [
+        "https://github.com/Hoax017/claude-multi-launcher/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

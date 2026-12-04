@@ -1,6 +1,8 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
-import { isMac } from "./platform";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { check } from "@tauri-apps/plugin-updater";
+import { isMac, isWindows } from "./platform";
 
 const LATEST_RELEASE_API =
   "https://api.github.com/repos/Hoax017/claude-multi-launcher/releases/latest";
@@ -72,4 +74,46 @@ export async function checkForUpdate(): Promise<{ current: string; update: Updat
 
 export function openReleaseUrl(url: string) {
   return invoke<void>("open_release_url", { url });
+}
+
+/** Download progress, in percent when the size is known. */
+export type InstallProgress =
+  | { phase: "downloading"; percent: number | null }
+  | { phase: "installing" };
+
+/**
+ * Downloads, verifies (minisign signature, see `plugins.updater` in
+ * tauri.conf.json) and installs the latest version, then restarts the app.
+ * On Windows the installer closes the app and starts the new version itself.
+ *
+ * Returns false when no in-app update applies (a release published before
+ * the updater existed, the portable exe, a deb or rpm without rights): the
+ * caller then opens the download link instead.
+ */
+export async function installUpdate(onProgress: (p: InstallProgress) => void): Promise<boolean> {
+  let update;
+  try {
+    update = await check();
+  } catch {
+    return false;
+  }
+  if (!update) return false;
+  let total: number | null = null;
+  let received = 0;
+  await update.downloadAndInstall((event) => {
+    if (event.event === "Started") {
+      total = event.data.contentLength ?? null;
+      onProgress({ phase: "downloading", percent: total ? 0 : null });
+    } else if (event.event === "Progress") {
+      received += event.data.chunkLength;
+      onProgress({
+        phase: "downloading",
+        percent: total ? Math.min(100, Math.round((received / total) * 100)) : null,
+      });
+    } else if (event.event === "Finished") {
+      onProgress({ phase: "installing" });
+    }
+  });
+  if (!isWindows) await relaunch();
+  return true;
 }
