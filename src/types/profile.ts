@@ -73,6 +73,8 @@ export interface CliPathStatus {
   installed: boolean;
   pathDir: string | null;
   pathDirMissingFromPath: boolean;
+  /** Installed in /usr/bin by a Linux package: nothing to add or remove. */
+  managedBySystem: boolean;
 }
 
 export interface CreateProfileInput {

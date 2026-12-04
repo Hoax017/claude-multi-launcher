@@ -5,8 +5,9 @@
 //! - Windows: the folder of `claude-launcher.exe` is added to the user PATH
 //!   (`HKCU\Environment\Path`), then running programs are told about it.
 //! - macOS / Linux: a symbolic link `~/.local/bin/claude-launcher` points at
-//!   the binary (the folder the Claude Code installer also uses). Linux
-//!   packages already install the binary in `/usr/bin`.
+//!   the binary (the folder the Claude Code installer also uses); an
+//!   AppImage gets a copy instead. Linux packages (deb, rpm) already install
+//!   the binary in `/usr/bin`.
 
 use std::path::{Path, PathBuf};
 
@@ -28,8 +29,11 @@ pub struct CliPathStatus {
     pub installed: bool,
     /// Folder added to the PATH (Windows) or holding the link (macOS/Linux).
     pub path_dir: Option<PathBuf>,
-    /// macOS/Linux: the link folder is missing from the PATH of this process.
+    /// macOS/Linux: the link folder is missing from the user's PATH.
     pub path_dir_missing_from_path: bool,
+    /// Linux packages (deb, rpm) install the command in /usr/bin themselves:
+    /// nothing to add or remove.
+    pub managed_by_system: bool,
 }
 
 /// Result of an install or uninstall.
@@ -174,6 +178,7 @@ mod platform {
             installed,
             path_dir: dir,
             path_dir_missing_from_path: false,
+            managed_by_system: false,
         }
     }
 
@@ -217,15 +222,62 @@ mod platform {
 mod platform {
     use super::*;
     use std::fs;
+    use std::process::{Command, Stdio};
+    use std::time::Duration;
 
     fn link_dir() -> Option<PathBuf> {
         dirs::home_dir().map(|h| h.join(".local").join("bin"))
     }
 
-    fn dir_in_env_path(dir: &Path) -> bool {
+    /// Linux AppImage: the binary lives in a temporary mount, so a link to
+    /// it would break once the app quits. The binary is copied instead.
+    fn is_appimage() -> bool {
+        cfg!(target_os = "linux") && std::env::var_os("APPIMAGE").is_some()
+    }
+
+    fn env_path_contains(dir: &Path) -> bool {
         std::env::var_os("PATH")
             .map(|p| std::env::split_paths(&p).any(|e| e == dir))
             .unwrap_or(false)
+    }
+
+    /// PATH of the user's interactive login shell. An app started from the
+    /// Finder or some desktop launchers only gets a minimal PATH, which says
+    /// nothing about what a new terminal will see. Bounded to 3 seconds in
+    /// case a shell startup file waits for input.
+    fn shell_path() -> Option<String> {
+        const MARKER: &str = "__CML_PATH__";
+        let shell = std::env::var("SHELL")
+            .ok()
+            .filter(|s| s.starts_with('/'))
+            .unwrap_or_else(|| {
+                if cfg!(target_os = "macos") { "/bin/zsh" } else { "/bin/sh" }.into()
+            });
+        let mut child = Command::new(shell)
+            .args(["-ilc", &format!("printf '\\n{MARKER}%s\\n' \"$PATH\"")])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .ok()?;
+        let mut stdout = child.stdout.take()?;
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut out = String::new();
+            let _ = std::io::Read::read_to_string(&mut stdout, &mut out);
+            let _ = tx.send(out);
+        });
+        let out = rx.recv_timeout(Duration::from_secs(3)).ok();
+        let _ = child.kill();
+        let _ = child.wait();
+        out?.lines()
+            .find_map(|l| l.strip_prefix(MARKER).map(str::to_owned))
+    }
+
+    /// True when a new terminal of the user would have `dir` in its PATH.
+    fn in_user_path(dir: &Path) -> bool {
+        env_path_contains(dir)
+            || shell_path().is_some_and(|p| std::env::split_paths(&p).any(|e| e == dir))
     }
 
     /// True when `link` is a symbolic link to `binary`.
@@ -233,54 +285,89 @@ mod platform {
         fs::read_link(link).is_ok_and(|target| target == binary)
     }
 
+    fn is_regular_file(path: &Path) -> bool {
+        fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_file())
+    }
+
     pub fn status() -> CliPathStatus {
         let binary = cli_binary();
         let dir = link_dir();
-        let installed = match (&binary, &dir) {
-            // Installed by a package next to other commands (/usr/bin).
-            (Some(bin), _) if bin.parent().is_some_and(dir_in_env_path) => true,
-            (Some(bin), Some(dir)) => links_to(&dir.join(CLI_BINARY_NAME), bin),
+        let bin_dir = binary.as_deref().and_then(Path::parent);
+        // Installed by a package next to other commands (/usr/bin): the
+        // package manager owns it, there is nothing to add or remove.
+        let managed = match (bin_dir, &dir) {
+            (Some(b), Some(d)) if b == d.as_path() => false,
+            (Some(b), _) => env_path_contains(b),
             _ => false,
         };
-        let missing = dir.as_deref().is_some_and(|d| !dir_in_env_path(d));
+        let installed = managed
+            || match (&binary, &dir) {
+                (Some(bin), Some(dir)) => {
+                    let target = dir.join(CLI_BINARY_NAME);
+                    links_to(&target, bin) || (is_regular_file(&target) && is_appimage())
+                        || bin_dir == Some(dir.as_path())
+                }
+                _ => false,
+            };
+        let missing = !managed && installed && dir.as_deref().is_some_and(|d| !in_user_path(d));
+        let path_dir = if managed { bin_dir.map(Path::to_path_buf) } else { dir };
         CliPathStatus {
             binary,
             installed,
-            path_dir: dir,
+            path_dir,
             path_dir_missing_from_path: missing,
+            managed_by_system: managed,
         }
     }
 
     pub fn install() -> Result<(PathChange, PathBuf), String> {
+        let current = status();
+        if current.managed_by_system {
+            return Ok((PathChange::AlreadyPresent, current.path_dir.unwrap_or_default()));
+        }
         let binary = cli_binary().ok_or_else(|| format!("{CLI_BINARY_NAME} not found next to this program."))?;
         let dir = link_dir().ok_or("Home folder not found.")?;
-        let link = dir.join(CLI_BINARY_NAME);
-        if links_to(&link, &binary) {
+        let target = dir.join(CLI_BINARY_NAME);
+        if binary == target || (!is_appimage() && links_to(&target, &binary)) {
             return Ok((PathChange::AlreadyPresent, dir));
         }
         fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        match fs::symlink_metadata(&link) {
+        match fs::symlink_metadata(&target) {
             Ok(meta) if meta.file_type().is_symlink() => {
-                fs::remove_file(&link).map_err(|e| e.to_string())?;
+                fs::remove_file(&target).map_err(|e| e.to_string())?;
             }
-            Ok(_) => return Err(format!("{} already exists and is not a link.", link.display())),
+            // An AppImage copy from an earlier version: refreshed below.
+            Ok(meta) if meta.file_type().is_file() && is_appimage() => {}
+            Ok(_) => return Err(format!("{} already exists and is not a link.", target.display())),
             Err(_) => {}
         }
-        std::os::unix::fs::symlink(&binary, &link).map_err(|e| e.to_string())?;
+        if is_appimage() {
+            use std::os::unix::fs::PermissionsExt;
+            fs::copy(&binary, &target).map_err(|e| e.to_string())?;
+            fs::set_permissions(&target, fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())?;
+        } else {
+            std::os::unix::fs::symlink(&binary, &target).map_err(|e| e.to_string())?;
+        }
         Ok((PathChange::Added, dir))
     }
 
     pub fn uninstall() -> Result<(PathChange, PathBuf), String> {
         let dir = link_dir().ok_or("Home folder not found.")?;
-        let link = dir.join(CLI_BINARY_NAME);
-        match fs::symlink_metadata(&link) {
-            // Only a link is ours to remove.
-            Ok(meta) if meta.file_type().is_symlink() => {
-                fs::remove_file(&link).map_err(|e| e.to_string())?;
-                Ok((PathChange::Removed, dir))
+        let target = dir.join(CLI_BINARY_NAME);
+        let current = std::env::current_exe().ok().and_then(|e| e.canonicalize().ok());
+        let ours = match fs::symlink_metadata(&target) {
+            Ok(meta) if meta.file_type().is_symlink() => true,
+            // A copy made for an AppImage, or the copy running this command.
+            Ok(meta) if meta.file_type().is_file() => {
+                is_appimage() || current.as_deref() == Some(target.as_path())
             }
-            _ => Ok((PathChange::NotPresent, dir)),
+            _ => false,
+        };
+        if !ours {
+            return Ok((PathChange::NotPresent, dir));
         }
+        fs::remove_file(&target).map_err(|e| e.to_string())?;
+        Ok((PathChange::Removed, dir))
     }
 }
 

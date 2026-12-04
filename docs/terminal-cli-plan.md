@@ -143,11 +143,18 @@ Le module `cli_path.rs` (lib) gère l'installation, partagé entre l'app
     Pas de plugin NSIS nécessaire, et pas de risque de troncature du PATH par
     les chaînes NSIS limitées à 1024 caractères.
 - macOS : le binaire est dans `Claude Launcher.app/Contents/MacOS`. Un lien
-  symbolique `~/.local/bin/claude-launcher` est créé depuis les Settings (ce
-  dossier est celui de l'installeur natif de Claude Code, donc en général
-  déjà dans le PATH ; sinon les Settings l'indiquent).
-- Linux : deb/rpm installent le binaire dans `/usr/bin`, rien à faire. Pour
-  AppImage ou un build manuel, même lien `~/.local/bin` que macOS.
+  symbolique `~/.local/bin/claude-launcher` est créé depuis les Settings ou
+  avec `claude-launcher path install` (ce dossier est celui de l'installeur
+  natif de Claude Code, donc en général déjà dans le PATH). Une app lancée
+  depuis le Finder n'a qu'un PATH minimal : pour savoir si `~/.local/bin` est
+  dans le PATH d'un nouveau terminal, le PATH du shell de connexion
+  interactif de l'utilisateur est lu (`$SHELL -ilc`, 3 s maximum). S'il
+  manque, les Settings et la commande l'indiquent.
+- Linux : deb/rpm installent le binaire dans `/usr/bin` ; les Settings
+  affichent alors « installé » sans bouton (le paquet en est responsable).
+  AppImage : le binaire est dans un montage temporaire, un lien casserait à
+  la fermeture de l'app, donc le binaire est copié dans `~/.local/bin` (à
+  refaire après une mise à jour). Build manuel : même lien que macOS.
 - Settings de l'app : section « Commande terminal » avec l'état (dans le
   PATH, absent du PATH, binaire introuvable) et un bouton Ajouter / Retirer.
 - Dev : `pnpm cli -- <args>` (cargo run du binaire), ou
@@ -168,6 +175,11 @@ Le module `cli_path.rs` (lib) gère l'installation, partagé entre l'app
   dans la première.
 - i18n : chaînes CLI fr et en présentes.
 
+Vérification macOS/Linux depuis Windows : `cargo check --all-targets
+--target aarch64-apple-darwin` et `--target x86_64-unknown-linux-gnu`
+(compilateur C et `pkg-config` remplacés par des scripts vides, un check ne
+lie rien). Les tests unitaires, eux, ne tournent que sous Windows ici.
+
 ## 6. Limites connues
 
 - Windows : une CLI lancée dans le terminal courant n'est pas détectée comme
@@ -176,3 +188,6 @@ Le module `cli_path.rs` (lib) gère l'installation, partagé entre l'app
   serait coûteux). macOS/Linux : détectée via `CML_PROFILE_ID`.
 - Le PATH mis à jour n'est vu que par les terminaux ouverts après coup
   (Windows Terminal doit parfois être relancé entièrement).
+- macOS : un build universel (`--target universal-apple-darwin`) doit
+  embarquer `claude-launcher` dans `Contents/MacOS` ; à vérifier sur le
+  premier build de la CI (seul le bundle NSIS a été construit et inspecté).

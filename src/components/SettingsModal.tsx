@@ -336,7 +336,9 @@ export function SettingsModal({
                   {t("settings.cliHint")}
                 </span>
               </div>
-              {cliStatus.binary ? (
+              {cliStatus.managedBySystem ? (
+                <p className="text-[11px] text-neutral-400">{t("settings.cliInstalled")}</p>
+              ) : cliStatus.binary ? (
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
