@@ -1,0 +1,5 @@
+{
+  "build": {
+    "beforeBundleCommand": "sh src-tauri/scripts/universal-cli.sh"
+  }
+}

@@ -31,7 +31,7 @@ jobs:
           - name: macos-universal
             os: macos-latest
             rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
-            tauri_args: --target universal-apple-darwin
+            tauri_args: --target universal-apple-darwin --config src-tauri/tauri.macos-universal.conf.json
           # 22.04 keeps the glibc requirement low for the .deb, .rpm and AppImage.
           - name: linux
             os: ubuntu-22.04
@@ -232,8 +232,12 @@ jobs:
           set -e
           deb="$(ls src-tauri/target/release/bundle/deb/*.deb | head -n 1)"
           rpm="$(ls src-tauri/target/release/bundle/rpm/*.rpm | head -n 1)"
-          dpkg -c "$deb" | grep -E '/usr/bin/claude-launcher$'
-          rpm -qlp "$rpm" | grep -E '^/usr/bin/claude-launcher$'
+          deb_files="$(dpkg-deb -c "$deb")"
+          rpm_files="$(rpm -qlp "$rpm" 2>/dev/null)"
+          echo "$deb_files"
+          echo "$rpm_files"
+          grep -F 'usr/bin/claude-launcher' <<< "$deb_files"
+          grep -F '/usr/bin/claude-launcher' <<< "$rpm_files"
 
       - name: Attach stable-name Linux installers to release
         if: matrix.name == 'linux' && startsWith(github.ref, 'refs/tags/')
