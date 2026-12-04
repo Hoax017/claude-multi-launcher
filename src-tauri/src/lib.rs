@@ -484,6 +484,12 @@ pub fn run() {
     let store = ProfileStore::load_default().expect("Could not initialize profiles.json");
 
     tauri::Builder::default()
+        // Must be registered first: a second launch (shortcut, Start menu,
+        // Dock) exits right away and brings the running launcher to the front.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            tray_popup::hide_popup(app, false);
+            tray::show_main_window(app);
+        }))
         .plugin(tauri_plugin_dialog::init())
         .manage(AppState {
             store: Mutex::new(store),
