@@ -1,6 +1,6 @@
 name: Build
 
-# Builds installers for Windows and macOS.
+# Builds installers for Windows, macOS and Linux.
 # - Manual run (Actions tab > Build > Run workflow): installers are attached as workflow artifacts.
 # - Tag push (e.g. `git tag v0.1.0 && git push --tags`): a GitHub Release is created with the installers,
 #   kept as draft while building, then published (becomes "latest") once every platform is attached.
@@ -32,11 +32,31 @@ jobs:
             os: macos-latest
             rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
             tauri_args: --target universal-apple-darwin
+          # 22.04 keeps the glibc requirement low for the .deb, .rpm and AppImage.
+          - name: linux
+            os: ubuntu-22.04
+            rust_targets: ""
+            tauri_args: ""
     runs-on: ${{ matrix.os }}
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Install Linux system dependencies
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            file \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            libwebkit2gtk-4.1-dev \
+            libxdo-dev \
+            patchelf \
+            rpm
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -63,7 +83,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Run Rust tests
-        if: matrix.name == 'windows'
+        if: matrix.name != 'macos-universal'
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
       # macOS signing and notarization, enabled only when the secrets exist
@@ -110,6 +130,7 @@ jobs:
           releaseBody: |
             Windows : installeur `-setup.exe` (NSIS), `.msi`, ou version portable `-portable.exe`.
             macOS : `.dmg` (Apple Silicon et Intel). L'app n'est pas signée : au premier lancement, clic droit sur l'app puis Ouvrir.
+            Linux : `.deb` (Debian, Ubuntu), `.rpm` (Fedora, openSUSE) ou `.AppImage`.
           releaseDraft: true
           prerelease: false
 
@@ -151,6 +172,28 @@ jobs:
           cp "$(ls src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg | head -n 1)" stable/Claude-Launcher-macos.dmg
           gh release upload "${{ github.ref_name }}" stable/Claude-Launcher-macos.dmg --clobber
 
+      # The packages must ship the claude-launcher terminal command next to
+      # the app (deb and rpm put it in /usr/bin).
+      - name: Check the Linux packages contain claude-launcher
+        if: matrix.name == 'linux'
+        run: |
+          set -e
+          deb="$(ls src-tauri/target/release/bundle/deb/*.deb | head -n 1)"
+          rpm="$(ls src-tauri/target/release/bundle/rpm/*.rpm | head -n 1)"
+          dpkg -c "$deb" | grep -E '/usr/bin/claude-launcher$'
+          rpm -qlp "$rpm" | grep -E '^/usr/bin/claude-launcher$'
+
+      - name: Attach stable-name Linux installers to release
+        if: matrix.name == 'linux' && startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p stable
+          cp "$(ls src-tauri/target/release/bundle/deb/*.deb | head -n 1)" stable/Claude-Launcher-linux.deb
+          cp "$(ls src-tauri/target/release/bundle/rpm/*.rpm | head -n 1)" stable/Claude-Launcher-linux.rpm
+          cp "$(ls src-tauri/target/release/bundle/appimage/*.AppImage | head -n 1)" stable/Claude-Launcher-linux.AppImage
+          gh release upload "${{ github.ref_name }}" stable/* --clobber
+
       - name: Upload Windows artifacts
         if: matrix.name == 'windows'
         uses: actions/upload-artifact@v4
@@ -169,6 +212,16 @@ jobs:
           path: |
             src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
             src-tauri/target/universal-apple-darwin/release/bundle/macos/*.app.tar.gz
+
+      - name: Upload Linux artifacts
+        if: matrix.name == 'linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: claude-launcher-linux
+          path: |
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/rpm/*.rpm
+            src-tauri/target/release/bundle/appimage/*.AppImage
 
   # Once every platform is attached, publish the draft so it becomes "latest"
   # and the website download links resolve.

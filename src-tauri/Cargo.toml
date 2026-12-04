@@ -6,6 +6,8 @@ authors = ["Claude-Switcher Contributors"]
 edition = "2021"
 license = "GPL-3.0-only"
 repository = "https://github.com/Hoax017/claude-multi-launcher"
+# The app; `src/bin/claude-launcher.rs` is the terminal command.
+default-run = "claude-multi-launcher"
 
 [lib]
 name = "claude_multi_launcher_lib"
@@ -24,6 +26,8 @@ tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
 ureq = { version = "2", default-features = false, features = ["tls", "json"] }
+# Interactive menu of the terminal command (crossterm backend only).
+ratatui = { version = "0.30", default-features = false, features = ["crossterm"] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -45,6 +49,7 @@ windows-sys = { version = "0.61", features = [
     "Win32_Graphics_Gdi",
     "Win32_UI_Shell",
     "Win32_System_Threading",
+    "Win32_System_Console",
     "Win32_UI_WindowsAndMessaging",
     "Win32_System_RestartManager",
     "Win32_System_Diagnostics_ToolHelp",

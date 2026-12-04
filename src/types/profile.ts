@@ -58,6 +58,10 @@ export interface AppSettings {
   checkUpdates: boolean;
   /** Opt-in: live plan usage from Anthropic's API with each profile's CLI token. */
   liveUsage: boolean;
+  /** Theme of the `claude-launcher` terminal menu, chosen there (kept when omitted). */
+  cliTheme?: string | null;
+  /** Usage bar style of the terminal menu, chosen there (kept when omitted). */
+  cliBars?: string | null;
 }
 
 export interface AppPaths {
@@ -65,6 +69,16 @@ export interface AppPaths {
   configFile: string;
   profilesDir: string;
   detectedClaudeExecutable: string | null;
+}
+
+/** Where the `claude-launcher` terminal command stands (see cli_path.rs). */
+export interface CliPathStatus {
+  binary: string | null;
+  installed: boolean;
+  pathDir: string | null;
+  pathDirMissingFromPath: boolean;
+  /** Installed in /usr/bin by a Linux package: nothing to add or remove. */
+  managedBySystem: boolean;
 }
 
 export interface CreateProfileInput {
