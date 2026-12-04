@@ -15,6 +15,9 @@
   document.querySelectorAll("[data-i18n-alt]").forEach(function (el) {
     EN[el.getAttribute("data-i18n-alt")] = el.getAttribute("alt");
   });
+  document.querySelectorAll("[data-i18n-aria]").forEach(function (el) {
+    EN[el.getAttribute("data-i18n-aria")] = el.getAttribute("aria-label");
+  });
   // Strings built from script (not present in the markup).
   var EN_JS = {
     "js.dlWin": "Download for Windows",
@@ -92,6 +95,9 @@
     document.querySelectorAll("[data-i18n-alt]").forEach(function (el) {
       el.setAttribute("alt", t(el.getAttribute("data-i18n-alt")));
     });
+    document.querySelectorAll("[data-i18n-aria]").forEach(function (el) {
+      el.setAttribute("aria-label", t(el.getAttribute("data-i18n-aria")));
+    });
     // Screenshots live in screenshots/<lang>/; fall back to English when a language has none.
     document.querySelectorAll("img[data-shot]").forEach(function (img) {
       var fallback = "screenshots/en/" + img.getAttribute("data-shot") + ".webp";
@@ -155,6 +161,117 @@
       if (rel.tag_name) { release = rel; renderDynamic(); }
     })
     .catch(function () {});
+
+  // Terminal command demo: a looping replay of the real CLI screens (English strings of the CLI).
+  (function () {
+    var body = document.querySelector(".js-term");
+    if (!body) return;
+    var DIR = "~/projects/api";
+    var PROFILES = [
+      { name: "Personal", id: "personal", c: "c1", status: "Desktop open", s5: 62, s7: 31, mail: "me@example.com" },
+      { name: "Work", id: "work", c: "c2", status: "CLI open", s5: 19, s7: 35, mail: "me@work.example.com" },
+      { name: "Client", id: "client", c: "c3", status: "closed", s5: 84, s7: 47, mail: "dev@client.example.com" }
+    ];
+    function pad(s, n) { while (s.length < n) s += " "; return s; }
+    function sp(cls, text) { return '<span class="' + cls + '">' + text + "</span>"; }
+    function bar(label, pct) {
+      var n = Math.round(pct / 12.5), cls = pct >= 80 ? "r" : pct >= 50 ? "y" : "g";
+      var p = String(pct) + "%";
+      return sp("d", label) + " " + sp(cls, new Array(n + 1).join("━")) + sp("d", new Array(9 - n).join("─")) + " " + ("    " + p).slice(-4);
+    }
+    function status(p) { return p.status === "closed" ? sp("d", pad(p.status, 14)) : sp("g", pad(p.status, 14)); }
+    function menu(sel) {
+      var out = [
+        sp("a", "✻") + " " + sp("b", "Claude Launcher") + "  " + sp("d", "v0.4.0   Theme: Plain (t) · Bars: Thin (b)"),
+        sp("d", "Folder: " + DIR),
+        ""
+      ];
+      PROFILES.forEach(function (p, i) {
+        var row = (i === sel ? sp("a", "❯") : " ") + " " + sp(p.c, "●") + " " + (i === sel ? sp("b", pad(p.name, 9)) : pad(p.name, 9)) +
+          status(p) + bar("5h", p.s5) + " " + bar("7d", p.s7);
+        out.push(i === sel ? '<span class="sel">' + row + "</span>" : row);
+        if (i === sel) out.push("    " + sp("d", p.mail));
+      });
+      out.push("  " + sp("d", "+ New profile"), "", sp("d", "↑↓ select · Enter start · n new · r refresh · t theme · b bars · q quit"));
+      return out;
+    }
+    function list() {
+      return PROFILES.map(function (p) {
+        return "  " + sp(p.c, "●") + " " + pad(p.name, 9) + sp("d", pad("(" + p.id + ")", 11)) + status(p) + sp("d", "5h " + p.s5 + "% · 7d " + p.s7 + "%");
+      });
+    }
+    function starting(p) {
+      return [sp(p.c, "●") + " Starting Claude Code with profile \"" + p.name + "\" in " + DIR, "", sp("a", "✻") + " " + sp("b", "Claude Code") + sp("d", "  signed in as " + p.mail), "", "&gt; "];
+    }
+    var PROMPT = sp("p", DIR) + sp("d", " $ ");
+    var lines = [], typing = null;
+    function draw(cursor) {
+      var all = lines.slice();
+      if (typing != null) all.push(PROMPT + typing);
+      body.innerHTML = all.join("\n") + (cursor ? '<span class="cur"> </span>' : "");
+    }
+
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      lines = [PROMPT + "claude-launcher"].concat(menu(0));
+      draw(false);
+      return;
+    }
+
+    var visible = false, wake = null;
+    function sleep(ms) {
+      return new Promise(function (res) { setTimeout(res, ms); }).then(function () {
+        if (visible) return;
+        return new Promise(function (res) { wake = res; });
+      });
+    }
+    async function type(cmd) {
+      typing = "";
+      draw(true);
+      await sleep(500);
+      for (var i = 0; i < cmd.length; i++) {
+        typing += cmd[i];
+        draw(true);
+        await sleep(45 + Math.random() * 60);
+      }
+      await sleep(450);
+      lines.push(PROMPT + typing);
+      typing = null;
+    }
+    async function show(more, ms) { lines = lines.concat(more); draw(false); await sleep(ms); }
+    function clear() { lines = []; draw(false); }
+
+    async function loop() {
+      for (;;) {
+        clear();
+        await type("claude-launcher");
+        var top = lines.slice();
+        for (var sel = 0; sel < 2; sel++) {
+          lines = top.concat(menu(sel));
+          draw(false);
+          await sleep(sel === 0 ? 1700 : 1100);
+        }
+        clear();
+        await show(starting(PROFILES[1]), 2600);
+        clear();
+        await type("claude-launcher list");
+        await show(list(), 2400);
+        await type("claude-launcher start clent");
+        await show([sp("r", "Profile not found: clent"), sp("d", "Available profiles:")].concat(PROFILES.map(function (p) { return "  " + p.id; })), 1600);
+        await type("claude-launcher start client");
+        await show(starting(PROFILES[2]), 3000);
+      }
+    }
+    var started = false;
+    function onView(on) {
+      visible = on;
+      if (on && wake) { var w = wake; wake = null; w(); }
+      if (on && !started) { started = true; loop(); }
+    }
+    if (!("IntersectionObserver" in window)) { onView(true); return; }
+    new IntersectionObserver(function (entries) { onView(entries[0].isIntersecting); }, { threshold: 0.2 }).observe(body);
+    lines = [PROMPT];
+    draw(true);
+  })();
 
   // Reveal blocks as they scroll into view. Without JS or with reduced motion, everything stays visible.
   var items = document.querySelectorAll(".section-head, .feature, .step, .free-list li, .free-grid > div, .privacy-card, .privacy-grid li, .showcase-grid > *, .platform, .faq details, .final h2, .final .cta-row");

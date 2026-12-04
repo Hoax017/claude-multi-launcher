@@ -123,5 +123,13 @@
   "js.version": "版本 {v}",
   "js.published": "发布于 {d}",
   "js.notes": "更新说明",
-  "js.allReleases": "所有版本"
+  "js.allReleases": "所有版本",
+  "cli.eyebrow": "终端命令",
+  "cli.title": "Claude Code，<span class=\"grad\">任意文件夹即可启动。</span>",
+  "cli.text": "在项目文件夹中输入 <code>claude-launcher</code>：选择一个配置，Claude Code 就会在当前终端中启动，并登录到正确的账号。",
+  "cli.c1": "交互式菜单：配置、状态和用量。无需离开终端即可创建配置。",
+  "cli.c2": "直接启动某个配置。名称不存在时会列出所有配置并以错误退出。",
+  "cli.c3": "列出所有配置，或使用 <code>--json</code> 供脚本使用。",
+  "cli.note": "安装程序会将该命令加入 PATH。在菜单中，<kbd>t</kbd> 和 <kbd>b</kbd> 可切换颜色和用量条。",
+  "cli.termAlt": "动画终端：claude-launcher 打开 Claude 配置菜单，然后用所选配置启动 Claude Code"
 };
