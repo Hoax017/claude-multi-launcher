@@ -180,6 +180,10 @@ Vérification macOS/Linux depuis Windows : `cargo check --all-targets
 (compilateur C et `pkg-config` remplacés par des scripts vides, un check ne
 lie rien). Les tests unitaires, eux, ne tournent que sous Windows ici.
 
+CI (`.github/workflows/build.yml`) : un job Linux (ubuntu-22.04) construit
+les paquets deb, rpm et AppImage, lance `cargo test` comme le job Windows, et
+échoue si les paquets deb ou rpm n'embarquent pas `/usr/bin/claude-launcher`.
+
 ## 6. Limites connues
 
 - Windows : une CLI lancée dans le terminal courant n'est pas détectée comme
