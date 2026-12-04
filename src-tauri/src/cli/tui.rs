@@ -13,7 +13,6 @@ use ratatui::widgets::{Block, BorderType, List, ListItem, ListState, Paragraph, 
 use ratatui::{DefaultTerminal, Frame};
 
 use super::bars;
-use super::theme::{Theme, ACCENT, DEFAULT_THEME, THEMES};
 use super::{fill, hex_rgb, parse_env_field, profiles_with_status, status_text};
 use crate::i18n::CliStrings;
 use crate::profiles::{
@@ -22,19 +21,15 @@ use crate::profiles::{
 };
 use crate::usage::{self, PlanUsage};
 
+/// Accent of the app and of Claude Code (terracotta), for badges whose color
+/// cannot be read.
+const TERRACOTTA: Color = Color::Rgb(0xD9, 0x77, 0x57);
 const STATUS_REFRESH: Duration = Duration::from_secs(5);
 
 /// Runs the menu. Returns the id of the profile to start, or `None` when the
 /// user quit. The terminal is restored before returning.
-pub fn run(
-    store: &mut ProfileStore,
-    s: &'static CliStrings,
-    theme: usize,
-    bar_style: usize,
-) -> Result<Option<String>, String> {
+pub fn run(store: &mut ProfileStore, s: &'static CliStrings) -> Result<Option<String>, String> {
     let mut app = App::new(store, s);
-    app.theme = theme % THEMES.len();
-    app.bar_style = bar_style % bars::STYLES.len();
     let mut terminal = ratatui::init();
     let result = app.event_loop(&mut terminal);
     ratatui::restore();
@@ -124,10 +119,6 @@ struct App<'a> {
     live: HashMap<String, PlanUsage>,
     live_rx: Option<Receiver<(String, PlanUsage)>>,
     last_refresh: Instant,
-    /// Index in `THEMES`.
-    theme: usize,
-    /// Index in `bars::STYLES`.
-    bar_style: usize,
 }
 
 impl<'a> App<'a> {
@@ -147,16 +138,10 @@ impl<'a> App<'a> {
             live: HashMap::new(),
             live_rx,
             last_refresh: Instant::now(),
-            theme: DEFAULT_THEME,
-            bar_style: 0,
         };
         app.refresh();
         app.list.select(Some(0));
         app
-    }
-
-    fn t(&self) -> &'static Theme {
-        &THEMES[self.theme]
     }
 
     /// Reloads profiles (created elsewhere too) and their statuses.
@@ -239,8 +224,6 @@ impl<'a> App<'a> {
                 self.message = None;
             }
             KeyCode::Char('n') => self.open_form(),
-            KeyCode::Char('t') => self.theme = (self.theme + 1) % THEMES.len(),
-            KeyCode::Char('b') => self.bar_style = (self.bar_style + 1) % bars::STYLES.len(),
             KeyCode::Enter => match self.profiles.get(selected) {
                 Some(p) => return Action::Launch(p.id.clone()),
                 None => self.open_form(),
@@ -372,25 +355,14 @@ impl<'a> App<'a> {
         ])
         .areas(frame.area());
 
-        let t = self.t();
         let title = vec![
             Line::from(vec![
-                Span::styled("✻ ", t.accent),
-                Span::styled("Claude Launcher", t.strong),
-                Span::styled(format!("  v{}", env!("CARGO_PKG_VERSION")), t.muted),
-                Span::styled(
-                    format!(
-                        "   {}: {} (t) · {}: {} (b)",
-                        self.s.tui_theme,
-                        t.name,
-                        self.s.tui_bars,
-                        bars::STYLES[self.bar_style]
-                    ),
-                    t.muted,
-                ),
+                Span::styled("✻ ", style::ACCENT),
+                Span::styled("Claude Launcher", style::STRONG),
+                Span::styled(format!("  v{}", env!("CARGO_PKG_VERSION")), style::MUTED),
             ]),
             Line::from(vec![
-                Span::styled(format!("{}: ", self.s.tui_folder), t.muted),
+                Span::styled(format!("{}: ", self.s.tui_folder), style::MUTED),
                 Span::raw(&self.cwd),
             ]),
         ];
@@ -400,15 +372,15 @@ impl<'a> App<'a> {
             Screen::List => self.s.tui_keys,
             Screen::Form(_) => self.s.form_keys,
         };
-        frame.render_widget(Paragraph::new(Span::styled(hint, t.muted)), keys);
+        frame.render_widget(Paragraph::new(Span::styled(hint, style::MUTED)), keys);
 
         match &self.screen {
             Screen::List => {
                 let msg = match &self.message {
-                    Some((text, true)) => Line::from(Span::styled(text.as_str(), t.error)),
-                    Some((text, false)) => Line::from(Span::styled(text.as_str(), t.success)),
+                    Some((text, true)) => Line::from(Span::styled(text.as_str(), style::ERROR)),
+                    Some((text, false)) => Line::from(Span::styled(text.as_str(), style::SUCCESS)),
                     None if self.profiles.is_empty() => {
-                        Line::from(Span::styled(self.s.tui_empty, t.muted))
+                        Line::from(Span::styled(self.s.tui_empty, style::MUTED))
                     }
                     None => Line::default(),
                 };
@@ -420,7 +392,7 @@ impl<'a> App<'a> {
                 let error = form
                     .error
                     .as_deref()
-                    .map(|e| Line::from(Span::styled(e, t.error)))
+                    .map(|e| Line::from(Span::styled(e, style::ERROR)))
                     .unwrap_or_default();
                 frame.render_widget(Paragraph::new(error), message);
                 frame.render_widget(self.form_view(form), body);
@@ -433,7 +405,6 @@ impl<'a> App<'a> {
     /// line (the email) at the end of the selected one.
     fn profile_list(&self, width: usize) -> List<'static> {
         let s = self.s;
-        let t = self.t();
         let selected = self.list.selected();
         let name_w = self.profiles.iter().map(|p| text_width(&p.name)).max().unwrap_or(0);
         let statuses: Vec<String> = self.profiles.iter().map(|p| status_text(p, s)).collect();
@@ -446,15 +417,15 @@ impl<'a> App<'a> {
             .map(|(i, (p, status))| {
                 let running = matches!(p.status, ProfileStatus::Running { .. }) || p.cli_running;
                 let name_style = if selected == Some(i) {
-                    t.strong.patch(t.selection)
+                    style::STRONG.patch(style::SELECTION)
                 } else {
-                    t.strong
+                    style::STRONG
                 };
                 let mut first = vec![
-                    Span::styled("● ", badge_style(t, &p.badge_color)),
+                    Span::styled("● ", badge_style(&p.badge_color)),
                     Span::styled(p.name.clone(), name_style),
                     Span::raw(" ".repeat(name_w - text_width(&p.name) + 2)),
-                    Span::styled(status.clone(), if running { t.running } else { t.muted }),
+                    Span::styled(status.clone(), if running { style::RUNNING } else { style::MUTED }),
                 ];
                 if let Some(u) = p.usage {
                     first.push(Span::raw(" ".repeat(status_w - text_width(&status) + 2)));
@@ -474,23 +445,22 @@ impl<'a> App<'a> {
                 }
                 let mut lines = vec![Line::from(first)];
                 if let Some(account) = &p.cli_account {
-                    lines.push(Line::from(Span::styled(format!("  {}", account.email), t.muted)));
+                    lines.push(Line::from(Span::styled(format!("  {}", account.email), style::MUTED)));
                 }
                 ListItem::new(lines)
             })
             .collect();
         let new_style = if selected == Some(self.profiles.len()) {
-            t.accent.patch(t.selection)
+            style::ACCENT.patch(style::SELECTION)
         } else {
-            t.accent
+            style::ACCENT
         };
         items.push(ListItem::new(Line::from(Span::styled(s.tui_new_profile, new_style))));
         List::new(items).highlight_symbol("❯ ")
     }
 
-    /// "5 h ███░░░░░ 19%   7 j ██████░░ 35%"; `bar_w` 0 leaves the bars out.
+    /// "5 h ━━━━────── 19%   7 j ━━━━━━──── 35%"; `bar_w` 0 leaves the bars out.
     fn usage_spans(&self, u: PlanUsage, bar_w: usize) -> Vec<Span<'static>> {
-        let t = self.t();
         let mut spans = Vec::new();
         for (i, (label, percent)) in [(self.s.five_hours, u.five_hour), (self.s.seven_days, u.seven_day)]
             .into_iter()
@@ -499,18 +469,11 @@ impl<'a> App<'a> {
             if i > 0 {
                 spans.push(Span::raw("   "));
             }
-            spans.push(Span::styled(format!("{label} "), t.muted));
+            spans.push(Span::styled(format!("{label} "), style::MUTED));
             if bar_w > 0 {
-                let bar = bars::render(self.bar_style, percent, bar_w);
-                let fill = if t.badge_colors {
-                    Style::new().fg(bars::level_color(percent))
-                } else {
-                    Style::new()
-                };
-                spans.push(Span::raw(bar.open));
-                spans.push(Span::styled(bar.filled, fill));
-                spans.push(Span::styled(bar.empty, t.muted));
-                spans.push(Span::raw(bar.close));
+                let (filled, empty) = bars::render(percent, bar_w);
+                spans.push(Span::styled(filled, Style::new().fg(bars::level_color(percent))));
+                spans.push(Span::styled(empty, style::MUTED));
                 spans.push(Span::raw(" "));
             }
             spans.push(Span::raw(format!("{percent:>3}%")));
@@ -520,17 +483,16 @@ impl<'a> App<'a> {
 
     fn form_view(&self, form: &Form) -> Paragraph<'static> {
         let s = self.s;
-        let t = self.t();
         let label = |field: Field, text: &str| -> Vec<Span<'static>> {
             let focused = form.focus == field;
             let marker = if focused { "❯ " } else { "  " };
             let style = if focused {
-                t.accent.add_modifier(Modifier::BOLD)
+                style::ACCENT.add_modifier(Modifier::BOLD)
             } else {
                 Style::new()
             };
             vec![
-                Span::styled(marker.to_string(), t.accent),
+                Span::styled(marker.to_string(), style::ACCENT),
                 Span::styled(format!("{text:<12}"), style),
             ]
         };
@@ -538,14 +500,14 @@ impl<'a> App<'a> {
             let focused = form.focus == field;
             let mut spans = Vec::new();
             if value.is_empty() && !focused {
-                spans.push(Span::styled(placeholder.to_string(), t.muted));
+                spans.push(Span::styled(placeholder.to_string(), style::MUTED));
             } else {
                 spans.push(Span::raw(value.to_string()));
             }
             if focused {
-                spans.push(Span::styled("█", t.accent));
+                spans.push(Span::styled("█", style::ACCENT));
                 if value.is_empty() {
-                    spans.push(Span::styled(format!(" {placeholder}"), t.muted));
+                    spans.push(Span::styled(format!(" {placeholder}"), style::MUTED));
                 }
             }
             spans
@@ -556,7 +518,7 @@ impl<'a> App<'a> {
 
         let mut color = label(Field::Color, s.form_color);
         for (i, hex) in DEFAULT_BADGE_COLORS.iter().enumerate() {
-            let dot = Span::styled("●", badge_style(t, hex));
+            let dot = Span::styled("●", badge_style(hex));
             if form.color_idx == i {
                 color.extend(["[".bold(), dot, "]".bold()]);
             } else {
@@ -566,20 +528,13 @@ impl<'a> App<'a> {
         color.push(Span::raw("  "));
         if form.is_custom() {
             let preview = hex_rgb(&form.custom_color)
-                .map(|(r, g, b)| {
-                    let style = if t.badge_colors {
-                        Style::new().fg(Color::Rgb(r, g, b))
-                    } else {
-                        Style::new()
-                    };
-                    Span::styled("● ", style)
-                })
+                .map(|(r, g, b)| Span::styled("● ", Style::new().fg(Color::Rgb(r, g, b))))
                 .unwrap_or_else(|| Span::raw("  "));
             color.push(preview);
             color.push(format!("{} ", s.form_custom).bold());
             color.extend(input(Field::Color, &form.custom_color, ""));
         } else {
-            color.push(Span::styled(format!("{} #…", s.form_custom), t.muted));
+            color.push(Span::styled(format!("{} #…", s.form_custom), style::MUTED));
         }
 
         let mut env = label(Field::Env, s.form_env);
@@ -605,7 +560,7 @@ impl<'a> App<'a> {
             .block(
                 Block::bordered()
                     .border_type(BorderType::Rounded)
-                    .border_style(t.accent)
+                    .border_style(style::ACCENT)
                     .title(format!(" {} ", s.form_title).bold()),
             )
     }
@@ -614,20 +569,37 @@ impl<'a> App<'a> {
 fn badge_color(hex: &str) -> Color {
     hex_rgb(hex)
         .map(|(r, g, b)| Color::Rgb(r, g, b))
-        .unwrap_or(ACCENT)
+        .unwrap_or(TERRACOTTA)
 }
 
 fn text_width(text: &str) -> usize {
     Line::from(text).width()
 }
 
-/// Badge dot: the profile's color, or plain text in a colorless theme.
-fn badge_style(t: &Theme, hex: &str) -> Style {
-    if t.badge_colors {
-        Style::new().fg(badge_color(hex))
-    } else {
-        Style::new()
-    }
+fn badge_style(hex: &str) -> Style {
+    Style::new().fg(badge_color(hex))
+}
+
+/// Colors of the menu: basic ANSI colors only, so the terminal's own palette
+/// keeps everything readable on light and dark backgrounds. No dim text.
+mod style {
+    use ratatui::style::{Color, Modifier, Style};
+
+    /// Logo, "+ New profile", form border, focused field and cursor.
+    pub const ACCENT: Style = Style::new().fg(Color::Cyan);
+    /// Title and profile names.
+    pub const STRONG: Style = Style::new().add_modifier(Modifier::BOLD);
+    /// Version, labels, key hints, closed status, emails, empty bar part.
+    pub const MUTED: Style = Style::new();
+    /// "Desktop open", "CLI open".
+    pub const RUNNING: Style = Style::new().fg(Color::Green);
+    pub const ERROR: Style = Style::new().fg(Color::Red);
+    pub const SUCCESS: Style = Style::new().fg(Color::Green);
+    /// Selected profile name: default colors reversed.
+    pub const SELECTION: Style = Style::new()
+        .fg(Color::Reset)
+        .bg(Color::Reset)
+        .add_modifier(Modifier::REVERSED.union(Modifier::BOLD));
 }
 
 /// Opt-in live usage (Settings of the app): asked once per profile in the
@@ -717,27 +689,6 @@ mod tests {
     }
 
     #[test]
-    fn t_cycles_themes_and_shows_the_name() {
-        let (mut store, dir) = temp_store("theme");
-        let mut app = App::new(&mut store, cli_strings("fr"));
-        assert!(screen_text(&mut app).contains("Thème: sobre"));
-        for n in 1..=THEMES.len() {
-            press(&mut app, KeyCode::Char('t'));
-            let name = THEMES[(DEFAULT_THEME + n) % THEMES.len()].name;
-            let text = screen_text(&mut app);
-            assert!(text.contains(&format!("Thème: {name}")), "{text}");
-        }
-        assert_eq!(app.theme, DEFAULT_THEME);
-        for n in 1..=bars::STYLES.len() {
-            press(&mut app, KeyCode::Char('b'));
-            let name = bars::STYLES[n % bars::STYLES.len()];
-            assert!(screen_text(&mut app).contains(&format!("Barres: {name}")));
-        }
-        drop(app);
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
-    #[test]
     fn usage_bars_shrink_before_the_text_is_cut() {
         let (mut store, dir) = temp_store("bars");
         store
@@ -768,14 +719,14 @@ mod tests {
             (rows[3].trim_end().to_string(), rows[4].trim_end().to_string())
         };
         let (wide, email) = row(&mut app, 100);
-        assert!(wide.contains("5 h ██░░░░░░░░  19%"), "{wide}");
-        assert!(wide.contains("7 j ████░░░░░░  35%"), "{wide}");
+        assert!(wide.contains("5 h ━━────────  19%"), "{wide}");
+        assert!(wide.contains("7 j ━━━━──────  35%"), "{wide}");
         // The email stays on its own line under the selected profile.
         assert_eq!(email, "    someone@example.com");
         let (narrow, _) = row(&mut app, 60);
         assert!(narrow.ends_with("35%"), "{narrow}");
         let (tiny, _) = row(&mut app, 44);
-        assert!(!tiny.contains('█') && tiny.ends_with("35%"), "{tiny}");
+        assert!(!tiny.contains('━') && tiny.ends_with("35%"), "{tiny}");
         drop(app);
         let _ = std::fs::remove_dir_all(dir);
     }

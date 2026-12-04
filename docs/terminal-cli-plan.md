@@ -96,7 +96,16 @@ dans l'app sans redémarrage.
 
 - En-tête : nom, version, dossier courant.
 - Liste : pastille dans la couleur du badge (truecolor), nom, statut (Desktop
-  ouvert, CLI ouverte), usage 5 h / 7 j si connu, compte CLI.
+  ouvert, CLI ouverte), usage 5 h / 7 j si connu, compte CLI. Colonnes
+  alignées.
+- Usage : barre fine par fenêtre (`━━━━──────`, 10 cellules) suivie du
+  pourcentage, verte, jaune à partir de 50 %, rouge à partir de 80 %. En
+  fenêtre étroite la barre rétrécit puis disparaît avant que le texte soit
+  coupé.
+- Couleurs : uniquement les couleurs ANSI de base (la palette du terminal
+  décide, fond clair comme sombre), pas de texte grisé. La sélection inverse
+  seulement le nom du profil : un style étendu à toute la ligne faisait
+  dessiner l'email au bout de la ligne sélectionnée dans Windows Terminal.
 - Dernière ligne : « + Nouveau profil ».
 - Clavier : flèches ou j/k, Entrée lance, `n` nouveau profil, `r`
   rafraîchir, `q` / Échap / Ctrl+C quitte (code 0 sans lancement).
