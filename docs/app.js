@@ -19,8 +19,9 @@
   var EN_JS = {
     "js.dlWin": "Download for Windows",
     "js.dlMac": "Download for macOS",
-    "js.alsoFor": "Free · also for {os}",
-    "js.both": "Free · Windows and macOS",
+    "js.dlLinux": "Download for Linux",
+    "js.alsoFor": "Free · also for {a} and {b}",
+    "js.both": "Free · Windows, macOS and Linux",
     "js.version": "Version {v}",
     "js.published": "released {d}",
     "js.notes": "release notes",
@@ -46,18 +47,22 @@
     if (/iphone|ipad|android/i.test(ua)) return null;
     if (/win/i.test(p) || /windows/i.test(ua)) return "windows";
     if (/mac/i.test(p) || /mac os x/i.test(ua)) return "mac";
+    if (/linux|x11/i.test(p) || /linux|x11/i.test(ua)) return /cros/i.test(ua) ? null : "linux";
     return null;
   }
   var os = detectOS();
+  var OS_NAMES = { windows: "Windows", mac: "macOS", linux: "Linux" };
+  var OS_LABEL_KEYS = { windows: "js.dlWin", mac: "js.dlMac", linux: "js.dlLinux" };
 
   function renderDynamic() {
     if (os) {
       document.querySelectorAll(".js-dl-primary-label").forEach(function (el) {
-        el.textContent = t(os === "windows" ? "js.dlWin" : "js.dlMac");
+        el.textContent = t(OS_LABEL_KEYS[os]);
       });
-      document.querySelector(".js-dl-other").innerHTML = fmt(t("js.alsoFor"), {
-        os: '<a href="#download">' + (os === "windows" ? "macOS" : "Windows") + "</a>"
+      var others = Object.keys(OS_NAMES).filter(function (k) { return k !== os; }).map(function (k) {
+        return '<a href="#download">' + OS_NAMES[k] + "</a>";
       });
+      document.querySelector(".js-dl-other").innerHTML = fmt(t("js.alsoFor"), { a: others[0], b: others[1] });
     } else {
       document.querySelector(".js-dl-other").textContent = t("js.both");
     }
@@ -106,10 +111,10 @@
   });
 
   if (os) {
-    var card = document.querySelector('.platform[data-os="' + (os === "windows" ? "windows" : "mac") + '"]');
+    var card = document.querySelector('.platform[data-os="' + os + '"]');
     if (card) { card.classList.add("current"); card.parentNode.insertBefore(card, card.parentNode.firstChild); }
   }
-  var primaryKey = os === "windows" ? "windows-setup" : os === "mac" ? "macos-dmg" : null;
+  var primaryKey = { windows: "windows-setup", mac: "macos-dmg", linux: "linux-deb" }[os] || null;
 
   applyLang(lang);
 
@@ -121,7 +126,10 @@
     "windows-setup":    "Claude-Launcher-windows-setup.exe",
     "windows-msi":      "Claude-Launcher-windows.msi",
     "windows-portable": "Claude-Launcher-windows-portable.exe",
-    "macos-dmg":        "Claude-Launcher-macos.dmg"
+    "macos-dmg":        "Claude-Launcher-macos.dmg",
+    "linux-deb":        "Claude-Launcher-linux.deb",
+    "linux-rpm":        "Claude-Launcher-linux.rpm",
+    "linux-appimage":   "Claude-Launcher-linux.AppImage"
   };
   if (primaryKey) {
     document.querySelectorAll(".js-dl-primary").forEach(function (a) { a.href = LATEST_DL + ASSETS[primaryKey]; });
