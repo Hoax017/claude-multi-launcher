@@ -184,6 +184,41 @@ pub fn refresh_icon(_base_dir: &Path, _profile_id: &str, _color: &str) {}
 #[cfg(not(target_os = "macos"))]
 pub fn remove(_base_dir: &Path, _profile_id: &str) {}
 
+/// Value of `key` in an XML `Info.plist` (`<key>k</key><string>v</string>`).
+#[cfg(any(target_os = "macos", test))]
+fn plist_string(plist: &[u8], key: &str) -> Option<String> {
+    let text = std::str::from_utf8(plist).ok()?;
+    let after = &text[text.find(&format!("<key>{key}</key>"))? + key.len() + 11..];
+    let start = after.find("<string>")? + 8;
+    let end = after[start..].find("</string>")? + start;
+    Some(after[start..end].trim().to_string())
+}
+
+/// Dotted numeric version as comparable parts (`1.2.3` gives `[1, 2, 3]`).
+#[cfg(any(target_os = "macos", test))]
+fn version_parts(v: &str) -> Vec<u64> {
+    v.split(|c: char| !c.is_ascii_digit())
+        .filter(|p| !p.is_empty())
+        .map(|p| p.parse().unwrap_or(0))
+        .collect()
+}
+
+/// True when `a` is a strictly newer Claude version than `b`. Unreadable
+/// versions count as not newer.
+#[cfg(any(target_os = "macos", test))]
+fn is_newer_plist(a: &[u8], b: &[u8]) -> bool {
+    let version = |p: &[u8]| {
+        plist_string(p, "CFBundleShortVersionString")
+            .or_else(|| plist_string(p, "CFBundleVersion"))
+            .map(|v| version_parts(&v))
+            .filter(|v| !v.is_empty())
+    };
+    match (version(a), version(b)) {
+        (Some(a), Some(b)) => a > b,
+        _ => false,
+    }
+}
+
 #[cfg(target_os = "macos")]
 mod imp {
     use std::ffi::CString;
@@ -305,10 +340,14 @@ mod imp {
     /// The clone matches the original when their `Info.plist` files (which
     /// carry the version) are identical. A Claude update of either side, or
     /// an interrupted build, makes them differ.
+    ///
+    /// A clone strictly newer than the original is kept: Claude updated
+    /// itself in place, and rebuilding from the older original would undo
+    /// the update, so Claude would ask for it again at every launch.
     fn is_current(clone: &Path, source: &Path) -> bool {
         let plist = |b: &Path| fs::read(b.join("Contents").join("Info.plist")).ok();
         match (plist(clone), plist(source)) {
-            (Some(a), Some(b)) => a == b,
+            (Some(a), Some(b)) => a == b || super::is_newer_plist(&a, &b),
             _ => false,
         }
     }
@@ -412,6 +451,21 @@ mod tests {
         assert!(svg.contains(r##"fill="#059669""##));
         assert!(svg.contains(r##"fill="#ECFDF5""##));
         assert_eq!(svg.matches("<path").count(), 6);
+    }
+
+    fn plist(v: &str) -> Vec<u8> {
+        format!(
+            "<dict><key>CFBundleShortVersionString</key>\n\t<string>{v}</string></dict>"
+        )
+        .into_bytes()
+    }
+
+    #[test]
+    fn newer_clone_is_kept_after_in_place_update() {
+        assert!(is_newer_plist(&plist("1.10.0"), &plist("1.9.2")));
+        assert!(!is_newer_plist(&plist("1.9.2"), &plist("1.10.0")));
+        assert!(!is_newer_plist(&plist("1.9.2"), &plist("1.9.2")));
+        assert!(!is_newer_plist(b"garbage", &plist("1.0.0")));
     }
 
     #[test]
