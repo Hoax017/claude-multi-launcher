@@ -37,7 +37,9 @@ jobs:
             os: ubuntu-22.04
             rust_targets: ""
             tauri_args: ""
-    runs-on: ${{ matrix.os }}
+    # Repo variable MACOS_RUNNER (JSON, e.g. ["self-hosted","macos-builder"])
+    # sends the macOS job to a self-hosted runner. Unset: GitHub-hosted runner.
+    runs-on: ${{ (matrix.name == 'macos-universal' && vars.MACOS_RUNNER && fromJSON(vars.MACOS_RUNNER)) || matrix.os }}
 
     steps:
       - name: Checkout
