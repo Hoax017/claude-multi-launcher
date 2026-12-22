@@ -625,6 +625,7 @@ export function App() {
         onUpdateFound={(found) => {
           localStorage.removeItem("dismissedUpdate");
           setUpdate(found);
+          setSettingsOpen(false);
         }}
       />
 
