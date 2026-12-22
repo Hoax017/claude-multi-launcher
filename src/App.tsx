@@ -51,6 +51,11 @@ const DEFAULT_SETTINGS: AppSettings = {
   liveUsage: false,
 };
 
+function withoutKey(m: Record<string, string>, key: string) {
+  const { [key]: _removed, ...rest } = m;
+  return rest;
+}
+
 export function App() {
   const t = useT();
   const [profiles, setProfiles] = useState<Profile[]>([]);
@@ -64,6 +69,7 @@ export function App() {
 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [updatingIds, setUpdatingIds] = useState<Record<string, string>>({});
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
 
@@ -159,6 +165,13 @@ export function App() {
       unlistenStatus = fn;
     });
 
+    let unlistenUpdate: (() => void) | undefined;
+    void listen<string>("profile-update-finished", (event) => {
+      setUpdatingIds((m) => withoutKey(m, event.payload));
+    }).then((fn) => {
+      unlistenUpdate = fn;
+    });
+
     void tauriApi.onTrayError((msg) => {
       setErrorMsg(msg);
     }).then((fn) => {
@@ -167,6 +180,7 @@ export function App() {
 
     return () => {
       unlistenStatus?.();
+      unlistenUpdate?.();
       unlistenTrayError?.();
       unlistenSettings?.();
     };
@@ -281,6 +295,25 @@ export function App() {
   const handleFocus = (profileId: string) =>
     runAction(async () => {
       await tauriApi.focusProfile(profileId);
+    });
+
+  const handleApplyUpdate = (profileId: string) =>
+    runAction(async () => {
+      let version: string;
+      try {
+        version = await tauriApi.applyProfileUpdate(profileId);
+      } catch (e) {
+        setUpdatingIds((m) => withoutKey(m, profileId));
+        throw e;
+      }
+      setUpdatingIds((m) => ({ ...m, [profileId]: version }));
+      // Safety net if the backend never reports the end of the update.
+      window.setTimeout(
+        () => setUpdatingIds((m) => withoutKey(m, profileId)),
+        150_000
+      );
+      setProfiles(await tauriApi.listProfiles());
+      setNoticeMsg(t("notice.updating", { version }));
     });
 
   const handleStop = (profileId: string) =>
@@ -516,11 +549,13 @@ export function App() {
                 profile={profile}
                 isMaster={settings.masterProfileId === profile.id}
                 busy={busy}
+                updatingVersion={updatingIds[profile.id]}
                 onLaunch={handleLaunch}
                 onLaunchCli={handleLaunchCli}
                 onPickCliFolder={setCliChooserProfile}
                 onFocus={handleFocus}
                 onStop={handleStop}
+                onApplyUpdate={handleApplyUpdate}
                 onEdit={openEditModal}
                 onCopyConversation={setCopySource}
                 onDelete={handleDelete}

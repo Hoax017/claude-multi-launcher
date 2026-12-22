@@ -36,6 +36,7 @@ export const bn: Messages = {
   "notice.cliOpenedIn": "Claude Code (CLI) {folder}-এ খোলা হয়েছে।",
   "notice.cliOpened": "Claude Code (CLI) টার্মিনালে খোলা হয়েছে।",
   "notice.stopped": "ইনস্ট্যান্স বন্ধ করা হয়েছে।",
+  "notice.updating": "v{version} এ আপডেট হচ্ছে: Claude আবার চালু হবে।",
   "notice.deleted": "প্রোফাইল মুছে ফেলা হয়েছে।",
   "notice.switched": "প্রোফাইল বদলানো হয়েছে (PID {pid})।",
   "notice.settingsSaved": "সেটিংস সংরক্ষিত হয়েছে।",
@@ -101,6 +102,7 @@ export const bn: Messages = {
   "action.show": "দেখান",
   "action.launch": "চালু করুন",
   "action.stop": "থামান",
+  "action.update": "v{version} এ আপডেট করুন",
   "action.edit": "সম্পাদনা",
   "action.delete": "মুছুন",
 

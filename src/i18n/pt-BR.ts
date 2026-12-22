@@ -36,6 +36,7 @@ export const ptBR: Messages = {
   "notice.cliOpenedIn": "Claude Code (CLI) aberto em {folder}.",
   "notice.cliOpened": "Claude Code (CLI) aberto em um terminal.",
   "notice.stopped": "Instância encerrada.",
+  "notice.updating": "Atualizando para v{version}: o Claude reinicia.",
   "notice.deleted": "Perfil excluído.",
   "notice.switched": "Perfil alternado (PID {pid}).",
   "notice.settingsSaved": "Configurações salvas.",
@@ -101,6 +102,7 @@ export const ptBR: Messages = {
   "action.show": "Mostrar",
   "action.launch": "Iniciar",
   "action.stop": "Encerrar",
+  "action.update": "Atualizar para v{version}",
   "action.edit": "Editar",
   "action.delete": "Excluir",
 

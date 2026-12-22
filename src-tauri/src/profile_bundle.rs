@@ -185,7 +185,6 @@ pub fn refresh_icon(_base_dir: &Path, _profile_id: &str, _color: &str) {}
 pub fn remove(_base_dir: &Path, _profile_id: &str) {}
 
 /// Value of `key` in an XML `Info.plist` (`<key>k</key><string>v</string>`).
-#[cfg(any(target_os = "macos", test))]
 fn plist_string(plist: &[u8], key: &str) -> Option<String> {
     let text = std::str::from_utf8(plist).ok()?;
     let after = &text[text.find(&format!("<key>{key}</key>"))? + key.len() + 11..];
@@ -194,8 +193,74 @@ fn plist_string(plist: &[u8], key: &str) -> Option<String> {
     Some(after[start..end].trim().to_string())
 }
 
+/// Version of the Claude bundle an executable runs from (`Info.plist` of the
+/// enclosing `.app`), or `None` outside a bundle.
+pub fn bundle_version_of_exe(exe: &Path) -> Option<String> {
+    let bundle = exe
+        .ancestors()
+        .find(|a| a.extension().is_some_and(|e| e == "app"))?;
+    let plist = std::fs::read(bundle.join("Contents").join("Info.plist")).ok()?;
+    plist_string(&plist, "CFBundleShortVersionString")
+        .or_else(|| plist_string(&plist, "CFBundleVersion"))
+}
+
+/// Percent-decoded path of a `file://` URL.
+fn file_url_path(url: &str) -> Option<PathBuf> {
+    let raw = url.strip_prefix("file://")?.as_bytes();
+    let mut out = Vec::with_capacity(raw.len());
+    let mut i = 0;
+    while i < raw.len() {
+        if raw[i] == b'%' && i + 2 < raw.len() {
+            let byte = std::str::from_utf8(&raw[i + 1..i + 3])
+                .ok()
+                .and_then(|h| u8::from_str_radix(h, 16).ok());
+            if let Some(b) = byte {
+                out.push(b);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(raw[i]);
+        i += 1;
+    }
+    Some(PathBuf::from(String::from_utf8(out).ok()?))
+}
+
+/// Version of the Claude update staged by Squirrel (`ShipItState.plist`) for
+/// the clone of `profile_id`, when it is newer than the clone itself. Claude
+/// downloaded it but its installer has not replaced the clone yet (it waits
+/// for every instance of the clone to quit).
+pub fn pending_update(base_dir: &Path, profile_id: &str) -> Option<String> {
+    let home = std::env::var_os("HOME")?;
+    let state = Path::new(&home)
+        .join("Library/Caches/com.anthropic.claudefordesktop.ShipIt/ShipItState.plist");
+    let json: serde_json::Value = serde_json::from_slice(&std::fs::read(state).ok()?).ok()?;
+    let target = file_url_path(json.get("targetBundleURL")?.as_str()?)?;
+    let update = file_url_path(json.get("updateBundleURL")?.as_str()?)?;
+    if !target.starts_with(profile_bundle_dir(base_dir, profile_id)) {
+        return None;
+    }
+    let plist = |b: &Path| std::fs::read(b.join("Contents").join("Info.plist")).ok();
+    let (new, old) = (plist(&update)?, plist(&target)?);
+    if !is_newer_plist(&new, &old) {
+        return None;
+    }
+    plist_string(&new, "CFBundleShortVersionString")
+}
+
+/// Version of the app copy of a profile (`Info.plist` of its clone).
+pub fn clone_version(base_dir: &Path, profile_id: &str) -> Option<String> {
+    let dir = profile_bundle_dir(base_dir, profile_id);
+    let app = std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .find(|p| p.extension().is_some_and(|e| e == "app"))?;
+    let plist = std::fs::read(app.join("Contents").join("Info.plist")).ok()?;
+    plist_string(&plist, "CFBundleShortVersionString")
+}
+
 /// Dotted numeric version as comparable parts (`1.2.3` gives `[1, 2, 3]`).
-#[cfg(any(target_os = "macos", test))]
 fn version_parts(v: &str) -> Vec<u64> {
     v.split(|c: char| !c.is_ascii_digit())
         .filter(|p| !p.is_empty())
@@ -205,7 +270,6 @@ fn version_parts(v: &str) -> Vec<u64> {
 
 /// True when `a` is a strictly newer Claude version than `b`. Unreadable
 /// versions count as not newer.
-#[cfg(any(target_os = "macos", test))]
 fn is_newer_plist(a: &[u8], b: &[u8]) -> bool {
     let version = |p: &[u8]| {
         plist_string(p, "CFBundleShortVersionString")
@@ -466,6 +530,15 @@ mod tests {
         assert!(!is_newer_plist(&plist("1.9.2"), &plist("1.10.0")));
         assert!(!is_newer_plist(&plist("1.9.2"), &plist("1.9.2")));
         assert!(!is_newer_plist(b"garbage", &plist("1.0.0")));
+    }
+
+    #[test]
+    fn file_urls_are_decoded() {
+        assert_eq!(
+            file_url_path("file:///a/b%20c/Claude%20Perso.app/"),
+            Some(PathBuf::from("/a/b c/Claude Perso.app/"))
+        );
+        assert_eq!(file_url_path("/no/scheme"), None);
     }
 
     #[test]

@@ -61,6 +61,8 @@ export const tauriApi = {
     invoke<Profile>("update_profile_env", { profileId, envVars, applyToDesktop }),
   launchProfile: (profileId: string) =>
     invoke<LaunchResult>("launch_profile", { profileId }),
+  applyProfileUpdate: (profileId: string) =>
+    invoke<string>("apply_profile_update", { profileId }),
   stopProfile: (profileId: string) =>
     invoke<ProfileStatus>("stop_profile", { profileId }),
   focusProfile: (profileId: string) =>

@@ -40,6 +40,7 @@ export const ru: Messages = {
   "notice.cliOpenedIn": "Claude Code (CLI) открыт в {folder}.",
   "notice.cliOpened": "Claude Code (CLI) открыт в терминале.",
   "notice.stopped": "Экземпляр остановлен.",
+  "notice.updating": "Обновление до v{version}: Claude перезапустится.",
   "notice.deleted": "Профиль удалён.",
   "notice.switched": "Профиль переключён (PID {pid}).",
   "notice.settingsSaved": "Настройки сохранены.",
@@ -105,6 +106,7 @@ export const ru: Messages = {
   "action.show": "Показать",
   "action.launch": "Запустить",
   "action.stop": "Остановить",
+  "action.update": "Обновить до v{version}",
   "action.edit": "Изменить",
   "action.delete": "Удалить",
 

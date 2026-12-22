@@ -79,6 +79,8 @@ mod tests {
             claude_config_dir: PathBuf::new(),
             status: ProfileStatus::Stopped,
             cli_running: false,
+            desktop_version: None,
+            pending_update: None,
             usage: None,
             desktop_account: None,
             cli_account: None,

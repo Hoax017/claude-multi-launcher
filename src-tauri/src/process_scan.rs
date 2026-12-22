@@ -2,7 +2,7 @@
 //! profile by scanning the OS process list, so statuses survive a restart of
 //! the launcher and include instances it did not start itself.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
@@ -19,6 +19,8 @@ struct ProcInfo {
     pid: u32,
     name: String,
     cmd: String,
+    /// Executable the process runs from.
+    exe: Option<PathBuf>,
     /// `CML_PROFILE_ID` value from the process environment (outside Windows).
     #[cfg_attr(windows, allow(dead_code))]
     cli_profile: Option<String>,
@@ -38,7 +40,9 @@ impl ProcessScan {
         let Ok(mut sys) = System::new() else {
             return Self { procs: Vec::new() };
         };
-        let kind = ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always);
+        let kind = ProcessRefreshKind::nothing()
+            .with_cmd(UpdateKind::Always)
+            .with_exe(UpdateKind::Always);
         // Outside Windows the CLI is found through its environment.
         #[cfg(not(windows))]
         let kind = kind.with_environ(UpdateKind::Always);
@@ -56,6 +60,7 @@ impl ProcessScan {
                         .collect::<Vec<_>>()
                         .join(" "),
                 ),
+                exe: p.exe().map(Path::to_path_buf),
                 cli_profile: cli_profile_of(p),
             })
             .collect();
@@ -64,6 +69,15 @@ impl ProcessScan {
 
     /// Main Claude Desktop process running on `user_data_dir`, if any.
     pub fn desktop_pid(&self, user_data_dir: &Path) -> Option<u32> {
+        self.desktop_proc(user_data_dir).map(|p| p.pid)
+    }
+
+    /// Executable the profile's main Claude Desktop process runs from.
+    pub fn desktop_exe(&self, user_data_dir: &Path) -> Option<PathBuf> {
+        self.desktop_proc(user_data_dir).and_then(|p| p.exe.clone())
+    }
+
+    fn desktop_proc(&self, user_data_dir: &Path) -> Option<&ProcInfo> {
         let needle = format!("--user-data-dir={}", normalize(&user_data_dir.to_string_lossy()));
         let needle = needle.trim_end_matches('\\').to_string();
         self.procs
@@ -79,7 +93,17 @@ impl ProcessScan {
                     })
                     .unwrap_or(false)
             })
+    }
+
+    /// Pids of the processes running from inside `dir` (an app bundle), the
+    /// Squirrel installer excluded (it lives in the bundle and does the update).
+    pub fn pids_under(&self, dir: &Path) -> Vec<u32> {
+        self.procs
+            .iter()
+            .filter(|p| !p.name.contains("shipit"))
+            .filter(|p| p.exe.as_deref().is_some_and(|e| e.starts_with(dir)))
             .map(|p| p.pid)
+            .collect()
     }
 
     /// Terminal process hosting the profile's Claude Code CLI, if any.

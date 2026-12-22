@@ -36,6 +36,7 @@ export const hi: Messages = {
   "notice.cliOpenedIn": "Claude Code (CLI) {folder} में खुला।",
   "notice.cliOpened": "Claude Code (CLI) टर्मिनल में खुला।",
   "notice.stopped": "इंस्टेंस रोक दिया गया।",
+  "notice.updating": "v{version} पर अपडेट हो रहा है: Claude फिर से शुरू होगा।",
   "notice.deleted": "प्रोफ़ाइल हटा दी गई।",
   "notice.switched": "प्रोफ़ाइल बदल दी गई (PID {pid})।",
   "notice.settingsSaved": "सेटिंग्स सहेजी गईं।",
@@ -101,6 +102,7 @@ export const hi: Messages = {
   "action.show": "दिखाएँ",
   "action.launch": "शुरू करें",
   "action.stop": "रोकें",
+  "action.update": "v{version} पर अपडेट करें",
   "action.edit": "संपादित करें",
   "action.delete": "हटाएँ",
 

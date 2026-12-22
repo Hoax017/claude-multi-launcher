@@ -36,6 +36,7 @@ export const ur: Messages = {
   "notice.cliOpenedIn": "Claude Code (CLI) {folder} میں کھل گیا۔",
   "notice.cliOpened": "Claude Code (CLI) ٹرمینل میں کھل گیا۔",
   "notice.stopped": "انسٹینس روک دیا گیا۔",
+  "notice.updating": "v{version} پر اپ ڈیٹ ہو رہا ہے: Claude دوبارہ شروع ہوگا۔",
   "notice.deleted": "پروفائل حذف ہو گئی۔",
   "notice.switched": "پروفائل تبدیل ہو گئی (PID {pid})۔",
   "notice.settingsSaved": "ترتیبات محفوظ ہو گئیں۔",
@@ -101,6 +102,7 @@ export const ur: Messages = {
   "action.show": "دکھائیں",
   "action.launch": "شروع کریں",
   "action.stop": "روکیں",
+  "action.update": "v{version} پر اپ ڈیٹ کریں",
   "action.edit": "ترمیم",
   "action.delete": "حذف کریں",
 

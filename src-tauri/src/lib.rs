@@ -101,7 +101,60 @@ fn list_profiles(state: State<'_, AppState>) -> Result<Vec<Profile>, String> {
     let mut tracker = lock_tracker(&state)?;
     let mut profiles = store.list_profiles().to_vec();
     tracker.apply_statuses(&mut profiles);
+    for profile in &mut profiles {
+        profile.pending_update = profile_bundle::pending_update(store.base_dir(), &profile.id);
+    }
     Ok(profiles)
+}
+
+fn relaunch_profile(app: &AppHandle, profile_id: &str) {
+    let state = app.state::<AppState>();
+    let Ok(store) = state.store.lock() else {
+        return;
+    };
+    let Ok(mut tracker) = state.tracker.lock() else {
+        return;
+    };
+    let _ = tracker.launch_profile(&store, profile_id);
+}
+
+/// Installs the Claude update already downloaded for a profile: quits every
+/// instance of the profile's app copy (Claude's own installer waits for that),
+/// then relaunches the profile once the copy runs the new version.
+#[tauri::command]
+fn apply_profile_update(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    profile_id: String,
+) -> Result<String, String> {
+    let (base, version) = {
+        let store = lock_store(&state)?;
+        let version = profile_bundle::pending_update(store.base_dir(), &profile_id)
+            .ok_or_else(|| "No update is waiting for this profile.".to_string())?;
+        (store.base_dir().to_path_buf(), version)
+    };
+    let dir = profile_bundle::profile_bundle_dir(&base, &profile_id);
+    #[cfg(unix)]
+    for pid in process_scan::ProcessScan::take().pids_under(&dir) {
+        // SAFETY: plain signal to a process of the profile's app copy.
+        unsafe {
+            libc::kill(pid as i32, libc::SIGTERM);
+        }
+    }
+    let target = version.clone();
+    std::thread::spawn(move || {
+        let installed = (0..120).any(|_| {
+            std::thread::sleep(std::time::Duration::from_secs(1));
+            profile_bundle::clone_version(&base, &profile_id).as_deref() == Some(target.as_str())
+        });
+        if installed {
+            relaunch_profile(&app, &profile_id);
+        }
+        let _ = tray::refresh_tray(&app);
+        let _ = app.emit("profile-update-finished", &profile_id);
+        let _ = app.emit("profiles-status-changed", ());
+    });
+    Ok(version)
 }
 
 #[tauri::command]
@@ -601,6 +654,7 @@ pub fn run() {
             resize_tray_popup,
             quit_app,
             launch_profile,
+            apply_profile_update,
             stop_profile,
             focus_profile,
             launch_profile_cli,

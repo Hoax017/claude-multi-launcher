@@ -35,6 +35,7 @@ export const zhCN: Messages = {
   "notice.cliOpenedIn": "已在 {folder} 中打开 Claude Code（CLI）。",
   "notice.cliOpened": "已在终端中打开 Claude Code（CLI）。",
   "notice.stopped": "实例已停止。",
+  "notice.updating": "正在更新到 v{version}：Claude 将重启。",
   "notice.deleted": "配置文件已删除。",
   "notice.switched": "已切换配置文件（PID {pid}）。",
   "notice.settingsSaved": "设置已保存。",
@@ -98,6 +99,7 @@ export const zhCN: Messages = {
   "action.show": "显示",
   "action.launch": "启动",
   "action.stop": "停止",
+  "action.update": "更新到 v{version}",
   "action.edit": "编辑",
   "action.delete": "删除",
 

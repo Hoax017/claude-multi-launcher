@@ -10,6 +10,10 @@ export interface Profile {
   claudeConfigDir: string;
   status: ProfileStatus;
   cliRunning: boolean;
+  /** Version of the Claude Desktop bundle the running instance comes from. */
+  desktopVersion?: string | null;
+  /** Newer Claude version downloaded but not installed yet (macOS). */
+  pendingUpdate?: string | null;
   usage: PlanUsage | null;
   /** Account signed in to Claude Desktop, read from its local cache. */
   desktopAccount: AccountInfo | null;

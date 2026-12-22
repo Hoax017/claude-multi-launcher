@@ -43,6 +43,7 @@ export const ar: Messages = {
   "notice.cliOpenedIn": "تم فتح Claude Code (CLI) في {folder}.",
   "notice.cliOpened": "تم فتح Claude Code (CLI) في نافذة طرفية.",
   "notice.stopped": "تم إيقاف النسخة.",
+  "notice.updating": "جارٍ التحديث إلى v{version}: سيُعاد تشغيل Claude.",
   "notice.deleted": "تم حذف الملف الشخصي.",
   "notice.switched": "تم التبديل إلى ملف شخصي آخر (PID {pid}).",
   "notice.settingsSaved": "تم حفظ الإعدادات.",
@@ -108,6 +109,7 @@ export const ar: Messages = {
   "action.show": "عرض",
   "action.launch": "تشغيل",
   "action.stop": "إيقاف",
+  "action.update": "التحديث إلى v{version}",
   "action.edit": "تعديل",
   "action.delete": "حذف",
 

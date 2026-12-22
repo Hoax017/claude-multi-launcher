@@ -44,6 +44,14 @@ pub struct Profile {
     /// True while a Claude Code CLI terminal opened for this profile is running.
     #[serde(default)]
     pub cli_running: bool,
+    /// Version of the Claude Desktop bundle the running instance was started
+    /// from (macOS), `None` when stopped or unknown.
+    #[serde(default)]
+    pub desktop_version: Option<String>,
+    /// Newer Claude version already downloaded for this profile's app copy,
+    /// waiting for its installer (macOS), `None` otherwise.
+    #[serde(default)]
+    pub pending_update: Option<String>,
     /// Latest plan usage recorded by Claude Desktop for this profile.
     #[serde(default)]
     pub usage: Option<crate::usage::PlanUsage>,
@@ -279,6 +287,8 @@ impl From<PersistedProfile> for Profile {
             claude_config_dir: p.claude_config_dir,
             status: ProfileStatus::Stopped,
             cli_running: false,
+            desktop_version: None,
+            pending_update: None,
             usage: None,
             desktop_account: None,
             cli_account: None,
@@ -434,6 +444,8 @@ impl ProfileStore {
             claude_config_dir: profile_root.join("claude-config"),
             status: ProfileStatus::Stopped,
             cli_running: false,
+            desktop_version: None,
+            pending_update: None,
             usage: None,
             desktop_account: None,
             cli_account: None,

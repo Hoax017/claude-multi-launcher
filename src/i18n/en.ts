@@ -39,6 +39,7 @@ export const en = {
   "notice.cliOpenedIn": "Claude Code (CLI) opened in {folder}.",
   "notice.cliOpened": "Claude Code (CLI) opened in a terminal.",
   "notice.stopped": "Instance stopped.",
+  "notice.updating": "Updating to v{version}: Claude restarts.",
   "notice.deleted": "Profile deleted.",
   "notice.switched": "Switched profile (PID {pid}).",
   "notice.settingsSaved": "Settings saved.",
@@ -104,6 +105,7 @@ export const en = {
   "action.show": "Show",
   "action.launch": "Launch",
   "action.stop": "Stop",
+  "action.update": "Update to v{version}",
   "action.edit": "Edit",
   "action.delete": "Delete",
 

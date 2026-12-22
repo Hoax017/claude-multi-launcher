@@ -169,6 +169,9 @@ impl ProcessTracker {
                 },
             };
             profile.cli_running = scan.cli_pid(&profile.id).is_some();
+            profile.desktop_version = scanned_pid
+                .and_then(|_| scan.desktop_exe(&desktop_user_data_dir(profile)))
+                .and_then(|exe| crate::profile_bundle::bundle_version_of_exe(&exe));
             profile.usage = crate::usage::current_usage(&profile.id, &desktop_user_data_dir(profile));
             profile.desktop_account = self.accounts.desktop(&desktop_user_data_dir(profile));
             profile.cli_account = self.accounts.cli(&profile.claude_config_dir);

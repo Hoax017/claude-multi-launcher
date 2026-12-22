@@ -10,11 +10,14 @@ export interface ProfileCardProps {
   profile: Profile;
   isMaster: boolean;
   busy: boolean;
+  /** Version being installed while a Claude update runs for this profile. */
+  updatingVersion?: string;
   onLaunch: (profileId: string) => void;
   onLaunchCli: (profileId: string, dir: string | null) => void;
   onPickCliFolder: (profile: Profile) => void;
   onFocus: (profileId: string) => void;
   onStop: (profileId: string) => void;
+  onApplyUpdate: (profileId: string) => void;
   onEdit: (profile: Profile) => void;
   onCopyConversation: (profile: Profile) => void;
   onDelete: (profileId: string, deleteFiles: boolean) => Promise<void>;
@@ -24,11 +27,13 @@ export function ProfileCard({
   profile,
   isMaster,
   busy,
+  updatingVersion,
   onLaunch,
   onLaunchCli,
   onPickCliFolder,
   onFocus,
   onStop,
+  onApplyUpdate,
   onEdit,
   onCopyConversation,
   onDelete,
@@ -76,7 +81,30 @@ export function ProfileCard({
                   }`}
                 />
                 {isRunning ? t("status.openPid", { pid: runningPid ?? "" }) : t("status.closed")}
+                {isRunning && profile.desktopVersion ? ` · v${profile.desktopVersion}` : ""}
               </span>
+
+              {(profile.pendingUpdate || updatingVersion) && (
+                <button
+                  type="button"
+                  disabled={busy || !!updatingVersion}
+                  onClick={() => onApplyUpdate(profile.id)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300 ring-1 ring-amber-500/30 hover:bg-amber-500/25 disabled:opacity-50 cursor-pointer"
+                >
+                  {updatingVersion && (
+                    <svg
+                      className="h-3 w-3 animate-spin"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.3" strokeWidth="3" />
+                      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+                    </svg>
+                  )}
+                  {t("action.update", { version: updatingVersion ?? profile.pendingUpdate ?? "" })}
+                </button>
+              )}
 
               {profile.cliRunning && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-300 ring-1 ring-sky-500/30">
