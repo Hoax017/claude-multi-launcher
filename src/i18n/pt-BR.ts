@@ -273,6 +273,8 @@ export const ptBR: Messages = {
   "copyConv.cliOnly": "Em {list}, a aba Code nunca foi aberta: retome-a em um terminal com claude --resume.",
   "copyConv.restart": "Reinicie {list} para vê-la.",
   "copyConv.failed": "Falha ao copiar: {list}",
+  "copyConv.defaultName": "Claude padrão",
+  "copyConv.fromDefault": "Copiar do Claude padrão",
   "settings.liveUsage": "Uso ao vivo (API da Anthropic)",
   "settings.liveUsageHint": "Atualiza o uso de 5 h e 7 d a cada 2 min na Anthropic, com o login do Claude Code (CLI) de cada perfil. Só funciona para perfis cujo CLI foi usado nas últimas horas; os outros mantêm a leitura do Claude Desktop (até 15 min de atraso).",
   "usage.sampledLive": "Ao vivo da Anthropic em {date} ({age})",

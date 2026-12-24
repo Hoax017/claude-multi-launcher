@@ -6,7 +6,11 @@ import {
 import { BrandMark } from "./components/BrandMark";
 import { ProfileCard } from "./components/ProfileCard";
 import { CliLaunchModal, folderName } from "./components/CliLaunchModal";
-import { CopyConversationModal } from "./components/CopyConversationModal";
+import {
+  CopyConversationModal,
+  DEFAULT_SOURCE_ID,
+  type CopySource,
+} from "./components/CopyConversationModal";
 import { SettingsModal } from "./components/SettingsModal";
 import { TitleBar } from "./components/TitleBar";
 import { VersionBadge } from "./components/VersionBadge";
@@ -77,7 +81,15 @@ export function App() {
   const [modalMode, setModalMode] = useState<ProfileModalMode>("create");
   const [editingProfile, setEditingProfile] = useState<Profile | null>(null);
   const [cliChooserProfile, setCliChooserProfile] = useState<Profile | null>(null);
-  const [copySource, setCopySource] = useState<Profile | null>(null);
+  const [copySource, setCopySource] = useState<CopySource | null>(null);
+  const [hasDefaultInstall, setHasDefaultInstall] = useState(false);
+
+  useEffect(() => {
+    void tauriApi
+      .detectExistingSessionInfo()
+      .then((info) => setHasDefaultInstall(!!(info.appDataClaudeDir || info.claudeCodeDir)))
+      .catch(() => {});
+  }, []);
 
   // The tray popup asks the main window to show the CLI folder chooser.
   useEffect(() => {
@@ -389,6 +401,22 @@ export function App() {
             >
               {t("app.importAccount")}
             </button>
+            {hasDefaultInstall && profiles.length > 0 && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() =>
+                  setCopySource({
+                    id: DEFAULT_SOURCE_ID,
+                    name: t("copyConv.defaultName"),
+                    badgeColor: "#D97757",
+                  })
+                }
+                className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs font-medium text-neutral-200 hover:bg-neutral-800 disabled:opacity-40 cursor-pointer"
+              >
+                {t("copyConv.fromDefault")}
+              </button>
+            )}
             <button
               type="button"
               disabled={busy}

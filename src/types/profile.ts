@@ -137,6 +137,8 @@ export interface ConversationSummary {
   cwd: string | null;
   lastActivityMs: number;
   archived: boolean;
+  /** Key of the listed session this one was started from. */
+  parentKey: string | null;
 }
 
 export interface CopyConversationReport {

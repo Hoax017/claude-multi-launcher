@@ -5,15 +5,54 @@ import { folderName } from "./CliLaunchModal";
 import { tauriApi } from "../lib/tauriApi";
 import { formatAge, useT } from "../i18n";
 
+/** Source id of the default Claude installation (see `conversations.rs`). */
+export const DEFAULT_SOURCE_ID = "@default";
+
+/** A profile, or the default installation. */
+export type CopySource = Pick<Profile, "id" | "name" | "badgeColor">;
+
 export interface CopyConversationModalProps {
-  /** Profile the conversation is copied from; null keeps the modal closed. */
-  source: Profile | null;
+  /** Where the conversation is copied from; null keeps the modal closed. */
+  source: CopySource | null;
   profiles: Profile[];
   onClose: () => void;
   onCopied: (report: CopyConversationReport) => void;
 }
 
-/** Copies one Claude Code conversation of a profile to chosen other profiles. */
+/**
+ * Orders sessions as a tree: each one followed by those started from it.
+ * The newest-first input order is kept, a family ranking by its newest member.
+ */
+function asTree(items: ConversationSummary[]) {
+  const keys = new Set(items.map((c) => c.key));
+  const children = new Map<string | null, ConversationSummary[]>();
+  const rank = new Map<string, number>();
+  const byKey = new Map(items.map((c) => [c.key, c]));
+  items.forEach((c, index) => {
+    const parent = c.parentKey && keys.has(c.parentKey) ? c.parentKey : null;
+    children.set(parent, [...(children.get(parent) ?? []), c]);
+    for (
+      let node: ConversationSummary | undefined = c;
+      node && !rank.has(node.key);
+      node = node.parentKey ? byKey.get(node.parentKey) : undefined
+    ) {
+      rank.set(node.key, index);
+    }
+  });
+
+  const rows: { item: ConversationSummary; depth: number }[] = [];
+  const visit = (parent: string | null, depth: number) => {
+    const list = children.get(parent) ?? [];
+    for (const item of [...list].sort((a, b) => rank.get(a.key)! - rank.get(b.key)!)) {
+      rows.push({ item, depth });
+      visit(item.key, depth + 1);
+    }
+  };
+  visit(null, 0);
+  return rows;
+}
+
+/** Copies one Claude Code conversation of a source to chosen profiles. */
 export function CopyConversationModal({
   source,
   profiles,
@@ -58,6 +97,8 @@ export function CopyConversationModal({
       (c) => c.title.toLowerCase().includes(q) || (c.cwd ?? "").toLowerCase().includes(q)
     );
   }, [items, query]);
+
+  const rows = useMemo(() => asTree(filtered), [filtered]);
 
   if (!source) return null;
 
@@ -123,11 +164,12 @@ export function CopyConversationModal({
               <p className="p-3 text-neutral-500">{t("copyConv.empty")}</p>
             ) : (
               <ul className="divide-y divide-neutral-800">
-                {filtered.map((c) => (
+                {rows.map(({ item: c, depth }) => (
                   <li key={c.key}>
                     <button
                       type="button"
                       onClick={() => setSelected(c.key)}
+                      style={{ paddingInlineStart: `${0.75 + depth * 1.25}rem` }}
                       className={`flex w-full items-start gap-2 px-3 py-2 text-left cursor-pointer ${
                         selected === c.key ? "bg-[#D97757]/15" : "hover:bg-neutral-800/60"
                       }`}
@@ -140,7 +182,10 @@ export function CopyConversationModal({
                         }`}
                       />
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-neutral-100">{c.title}</span>
+                        <span className="block truncate text-neutral-100">
+                          {depth > 0 && <span className="text-neutral-500">↳ </span>}
+                          {c.title}
+                        </span>
                         <span className="block truncate text-[11px] text-neutral-500">
                           {c.kind === "desktop" ? t("copyConv.kindDesktop") : t("copyConv.kindCli")}
                           {c.cwd ? ` · ${folderName(c.cwd)}` : ""} · {formatAge(c.lastActivityMs)}

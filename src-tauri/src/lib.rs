@@ -430,19 +430,32 @@ fn switch_to_next_profile(
     Ok(result)
 }
 
+/// A profile, or the default installation (`DEFAULT_SOURCE_ID`).
+fn session_source(
+    state: &State<'_, AppState>,
+    id: &str,
+) -> Result<conversations::SessionSource, String> {
+    if id == conversations::DEFAULT_SOURCE_ID {
+        return conversations::SessionSource::default_install()
+            .ok_or_else(|| "Default Claude installation not found.".to_string());
+    }
+    lock_store(state)?
+        .get_profile(id)
+        .map(conversations::SessionSource::from)
+        .ok_or_else(|| format!("Profile not found: {id}"))
+}
+
 #[tauri::command]
 fn list_conversations(
     state: State<'_, AppState>,
     profile_id: String,
 ) -> Result<Vec<conversations::ConversationSummary>, String> {
-    let profile = {
-        let store = lock_store(&state)?;
-        store
-            .get_profile(&profile_id)
-            .cloned()
-            .ok_or_else(|| format!("Profile not found: {profile_id}"))?
-    };
-    Ok(conversations::list_conversations(&profile))
+    let source = session_source(&state, &profile_id)?;
+    let mut items = conversations::list_conversations(&source);
+    if source.id == conversations::DEFAULT_SOURCE_ID {
+        conversations::hide_profile_sessions(&mut items, lock_store(&state)?.list_profiles());
+    }
+    Ok(items)
 }
 
 #[tauri::command]
@@ -452,20 +465,13 @@ fn copy_conversation(
     conversation_key: String,
     target_profile_ids: Vec<String>,
 ) -> Result<conversations::CopyConversationReport, String> {
-    let (source, mut targets) = {
-        let store = lock_store(&state)?;
-        let source = store
-            .get_profile(&source_profile_id)
-            .cloned()
-            .ok_or_else(|| format!("Profile not found: {source_profile_id}"))?;
-        let targets: Vec<Profile> = store
-            .list_profiles()
-            .iter()
-            .filter(|p| target_profile_ids.contains(&p.id))
-            .cloned()
-            .collect();
-        (source, targets)
-    };
+    let source = session_source(&state, &source_profile_id)?;
+    let mut targets: Vec<Profile> = lock_store(&state)?
+        .list_profiles()
+        .iter()
+        .filter(|p| target_profile_ids.contains(&p.id))
+        .cloned()
+        .collect();
     if targets.is_empty() {
         return Err("No target profile selected.".into());
     }

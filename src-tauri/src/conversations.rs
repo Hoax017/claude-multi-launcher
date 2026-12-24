@@ -1,6 +1,9 @@
 //! "Copy a conversation": copies one Claude Code session (Desktop Code tab or
 //! CLI) from one profile to other profiles.
 //!
+//! The source is a launcher profile or the default Claude installation
+//! (read only); targets are always launcher profiles.
+//!
 //! A session is made of:
 //! - its transcript: `<claude-config>/projects/<cwd slug>/<cli id>.jsonl`, plus
 //!   an optional `<cli id>/` folder next to it (subagents, tool results) and
@@ -8,8 +11,9 @@
 //! - for Desktop sessions only, a metadata file:
 //!   `<user data>/claude-code-sessions/<account uuid>/<org uuid>/local_<id>.json`.
 //!
-//! On Windows, Claude Desktop runs without `CLAUDE_CONFIG_DIR` (see
-//! `launcher::apply_isolated_env`), so its transcripts live in `~/.claude`.
+//! On Windows and macOS, a profile's Claude Desktop runs without
+//! `CLAUDE_CONFIG_DIR` (never set on Windows, not carried to the app on macOS),
+//! so its transcripts live in `~/.claude`.
 //!
 //! Each copy is a fork: it gets new session ids, so the source and every
 //! target continue their own version without overwriting each other. Chat
@@ -17,7 +21,7 @@
 //! of scope.
 
 use std::collections::hash_map::RandomState;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::hash::{BuildHasher, Hasher};
 use std::io::{BufRead, BufReader};
@@ -44,7 +48,45 @@ pub enum ConversationKind {
     Cli,
 }
 
-/// One copyable session of a profile.
+/// Source id of the default installation. `slugify_name` never produces `@`,
+/// so no profile can use it.
+pub const DEFAULT_SOURCE_ID: &str = "@default";
+
+/// Where sessions are read from.
+#[derive(Debug, Clone)]
+pub struct SessionSource {
+    pub id: String,
+    /// Claude Desktop data folder (holds `claude-code-sessions`).
+    pub user_data_dir: PathBuf,
+    pub claude_config_dir: PathBuf,
+}
+
+impl From<&Profile> for SessionSource {
+    fn from(profile: &Profile) -> Self {
+        Self {
+            id: profile.id.clone(),
+            user_data_dir: desktop_user_data_dir(profile),
+            claude_config_dir: profile.claude_config_dir.clone(),
+        }
+    }
+}
+
+impl SessionSource {
+    /// The default installation: Claude Desktop's own data and `~/.claude`.
+    /// Either folder may be missing.
+    pub fn default_install() -> Option<Self> {
+        let user_data_dir = crate::import_check::detect_desktop_data_dir()
+            .or_else(|| dirs::config_dir().map(|d| d.join("Claude")))?;
+        let claude_config_dir = dirs::home_dir()?.join(".claude");
+        Some(Self {
+            id: DEFAULT_SOURCE_ID.into(),
+            user_data_dir,
+            claude_config_dir,
+        })
+    }
+}
+
+/// One copyable session of a source.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct ConversationSummary {
@@ -55,6 +97,8 @@ pub struct ConversationSummary {
     pub cwd: Option<String>,
     pub last_activity_ms: u64,
     pub archived: bool,
+    /// Key of the listed session this one was started from.
+    pub parent_key: Option<String>,
 }
 
 /// Outcome of a copy, per target profile.
@@ -72,11 +116,11 @@ pub struct CopyConversationReport {
     pub failed: Vec<(String, String)>,
 }
 
-/// Transcript folders a profile can hold sessions in, own folder first.
-fn transcript_roots(profile: &Profile) -> Vec<PathBuf> {
-    let mut roots = vec![profile.claude_config_dir.clone()];
+/// Transcript folders that can hold sessions, own folder first.
+fn transcript_roots(claude_config_dir: &Path) -> Vec<PathBuf> {
+    let mut roots = vec![claude_config_dir.to_path_buf()];
     // Tests never touch the real home folder.
-    if cfg!(all(windows, not(test))) {
+    if cfg!(all(any(windows, target_os = "macos"), not(test))) {
         if let Some(home) = dirs::home_dir() {
             roots.push(home.join(".claude"));
         }
@@ -84,8 +128,8 @@ fn transcript_roots(profile: &Profile) -> Vec<PathBuf> {
     roots
 }
 
-fn sessions_root(profile: &Profile) -> PathBuf {
-    desktop_user_data_dir(profile).join("claude-code-sessions")
+fn sessions_root(user_data_dir: &Path) -> PathBuf {
+    user_data_dir.join("claude-code-sessions")
 }
 
 fn mtime_ms(path: &Path) -> u64 {
@@ -124,10 +168,10 @@ fn find_transcript(roots: &[PathBuf], cli_id: &str) -> Option<PathBuf> {
     found.into_iter().max_by_key(|p| mtime_ms(p))
 }
 
-/// Desktop metadata files of a profile: `<root>/<account>/<org>/local_*.json`.
-fn desktop_metadata_files(profile: &Profile) -> Vec<PathBuf> {
+/// Desktop metadata files: `<root>/<account>/<org>/local_*.json`.
+fn desktop_metadata_files(user_data_dir: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
-    let Ok(accounts) = fs::read_dir(sessions_root(profile)) else { return out };
+    let Ok(accounts) = fs::read_dir(sessions_root(user_data_dir)) else { return out };
     for account in accounts.flatten().filter(|e| e.path().is_dir()) {
         let Ok(orgs) = fs::read_dir(account.path()) else { continue };
         for org in orgs.flatten().filter(|e| e.path().is_dir()) {
@@ -194,19 +238,47 @@ fn scan_transcript(path: &Path) -> (Option<String>, Option<String>) {
     (title, cwd)
 }
 
-/// Lists the sessions of a profile that can be copied, newest first.
-pub fn list_conversations(profile: &Profile) -> Vec<ConversationSummary> {
+/// Removes from the default installation's list the sessions that belong to a
+/// profile's Desktop: their transcripts share `~/.claude`, so they would show
+/// up as terminal sessions of the default installation.
+pub fn hide_profile_sessions(items: &mut Vec<ConversationSummary>, profiles: &[Profile]) {
+    let owned: HashSet<String> = profiles
+        .iter()
+        .flat_map(|p| desktop_metadata_files(&desktop_user_data_dir(p)))
+        .filter_map(|path| read_json(&path)?.get("cliSessionId")?.as_str().map(str::to_string))
+        .collect();
+    items.retain(|item| {
+        item.kind != ConversationKind::Cli
+            || !Path::new(&item.key)
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .is_some_and(|id| owned.contains(id))
+    });
+}
+
+/// Lists the sessions of a source that can be copied, newest first.
+pub fn list_conversations(source: &SessionSource) -> Vec<ConversationSummary> {
     let mut out = Vec::new();
     let mut desktop_cli_ids = HashSet::new();
+    // Desktop session id -> key, and child key -> parent session id.
+    let mut keys_by_id = HashMap::new();
+    let mut parent_ids = HashMap::new();
 
-    for meta_path in desktop_metadata_files(profile) {
+    for meta_path in desktop_metadata_files(&source.user_data_dir) {
         let Some(meta) = read_json(&meta_path) else { continue };
         let str_of = |k: &str| meta.get(k).and_then(Value::as_str).map(str::to_string);
         let Some(cli_id) = str_of("cliSessionId") else { continue };
         desktop_cli_ids.insert(cli_id.clone());
-        let Ok(rel) = meta_path.strip_prefix(sessions_root(profile)) else { continue };
+        let Ok(rel) = meta_path.strip_prefix(sessions_root(&source.user_data_dir)) else { continue };
+        let key = format!("desktop:{}", rel.to_string_lossy().replace('\\', "/"));
+        if let Some(id) = str_of("sessionId") {
+            keys_by_id.insert(id, key.clone());
+        }
+        if let Some(parent) = meta.pointer("/spawnedFrom/sessionId").and_then(Value::as_str) {
+            parent_ids.insert(key.clone(), parent.to_string());
+        }
         out.push(ConversationSummary {
-            key: format!("desktop:{}", rel.to_string_lossy().replace('\\', "/")),
+            key,
             kind: ConversationKind::Desktop,
             title: str_of("title").unwrap_or_else(|| cli_id.clone()),
             cwd: str_of("cwd"),
@@ -215,11 +287,12 @@ pub fn list_conversations(profile: &Profile) -> Vec<ConversationSummary> {
                 .and_then(Value::as_u64)
                 .unwrap_or_else(|| mtime_ms(&meta_path)),
             archived: meta.get("isArchived").and_then(Value::as_bool).unwrap_or(false),
+            parent_key: None,
         });
     }
 
-    // CLI sessions live in the profile's own config folder only.
-    if let Ok(projects) = fs::read_dir(profile.claude_config_dir.join("projects")) {
+    // CLI sessions live in the source's own config folder only.
+    if let Ok(projects) = fs::read_dir(source.claude_config_dir.join("projects")) {
         let mut cli: Vec<(PathBuf, u64)> = Vec::new();
         for project in projects.flatten().filter(|e| e.path().is_dir()) {
             let Ok(files) = fs::read_dir(project.path()) else { continue };
@@ -238,7 +311,7 @@ pub fn list_conversations(profile: &Profile) -> Vec<ConversationSummary> {
         for (path, mtime) in cli.into_iter().take(MAX_LISTED) {
             let (title, cwd) = scan_transcript(&path);
             let Some(title) = title else { continue }; // empty or tool-only session
-            let Ok(rel) = path.strip_prefix(&profile.claude_config_dir) else { continue };
+            let Ok(rel) = path.strip_prefix(&source.claude_config_dir) else { continue };
             out.push(ConversationSummary {
                 key: format!("cli:{}", rel.to_string_lossy().replace('\\', "/")),
                 kind: ConversationKind::Cli,
@@ -246,12 +319,19 @@ pub fn list_conversations(profile: &Profile) -> Vec<ConversationSummary> {
                 cwd,
                 last_activity_ms: mtime,
                 archived: false,
+                parent_key: None,
             });
         }
     }
 
     out.sort_by(|a, b| b.last_activity_ms.cmp(&a.last_activity_ms));
     out.truncate(MAX_LISTED);
+    for item in &mut out {
+        item.parent_key = parent_ids
+            .get(&item.key)
+            .and_then(|id| keys_by_id.get(id))
+            .cloned();
+    }
     out
 }
 
@@ -288,7 +368,7 @@ fn target_session_dir(profile: &Profile) -> Option<PathBuf> {
     if !is_uuid(&account) {
         return None;
     }
-    let account_dir = sessions_root(profile).join(&account);
+    let account_dir = sessions_root(&user_data).join(&account);
 
     let org_matching = |owner: Option<&Value>, org_key: &str| -> Option<String> {
         let owner = owner?;
@@ -360,9 +440,9 @@ struct SourceSession {
     metadata: Option<Value>,
 }
 
-fn resolve_source(source: &Profile, key: &str) -> Result<SourceSession, String> {
+fn resolve_source(source: &SessionSource, key: &str) -> Result<SourceSession, String> {
     if let Some(rel) = key.strip_prefix("desktop:") {
-        let meta_path = sessions_root(source).join(safe_rel(rel)?);
+        let meta_path = sessions_root(&source.user_data_dir).join(safe_rel(rel)?);
         let meta = read_json(&meta_path).ok_or("Conversation not found.")?;
         let cli_id = meta
             .get("cliSessionId")
@@ -370,7 +450,7 @@ fn resolve_source(source: &Profile, key: &str) -> Result<SourceSession, String> 
             .filter(|id| is_uuid(id))
             .ok_or("Conversation has no transcript.")?
             .to_string();
-        let transcript = find_transcript(&transcript_roots(source), &cli_id)
+        let transcript = find_transcript(&transcript_roots(&source.claude_config_dir), &cli_id)
             .ok_or("Conversation transcript not found.")?;
         Ok(SourceSession { cli_id, transcript, metadata: Some(meta) })
     } else if let Some(rel) = key.strip_prefix("cli:") {
@@ -406,7 +486,7 @@ fn copy_into(session: &SourceSession, target: &Profile) -> Result<bool, String> 
     // Transcript into every folder the target reads sessions from.
     let source_project = session.transcript.parent().unwrap_or(Path::new(""));
     let source_root = session.transcript.ancestors().nth(3).unwrap_or(Path::new(""));
-    for root in transcript_roots(target) {
+    for root in transcript_roots(&target.claude_config_dir) {
         let project = root.join("projects").join(project_dir_name);
         write_atomic(&project.join(format!("{new_id}.jsonl")), rewritten.as_bytes()).map_err(io)?;
         let extra = source_project.join(&session.cli_id);
@@ -439,7 +519,7 @@ fn copy_into(session: &SourceSession, target: &Profile) -> Result<bool, String> 
 /// Copies one session of `source` into each target profile.
 /// `targets` carries live statuses (see `ProcessTracker::apply_statuses`).
 pub fn copy_conversation(
-    source: &Profile,
+    source: &SessionSource,
     key: &str,
     targets: &[Profile],
 ) -> Result<CopyConversationReport, String> {
@@ -495,7 +575,7 @@ mod tests {
             ),
         )
         .unwrap();
-        let meta_dir = sessions_root(&a).join(ACC).join(ORG);
+        let meta_dir = sessions_root(&desktop_user_data_dir(&a)).join(ACC).join(ORG);
         fs::create_dir_all(&meta_dir).unwrap();
         fs::write(
             meta_dir.join("local_abc.json"),
@@ -516,18 +596,18 @@ mod tests {
         )
         .unwrap();
 
-        let list = list_conversations(&a);
+        let list = list_conversations(&(&a).into());
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].title, "Bug fix");
         assert_eq!(list[0].kind, ConversationKind::Desktop);
 
-        let report = copy_conversation(&a, &list[0].key, &[a.clone(), b.clone()]).unwrap();
+        let report = copy_conversation(&(&a).into(), &list[0].key, &[a.clone(), b.clone()]).unwrap();
         assert_eq!(report.copied, vec!["B".to_string()]);
         assert!(report.failed.is_empty() && report.cli_only.is_empty());
 
-        let copied = desktop_metadata_files(&b);
+        let copied = desktop_metadata_files(&desktop_user_data_dir(&b));
         assert_eq!(copied.len(), 1);
-        assert!(copied[0].starts_with(sessions_root(&b).join(acc_b).join(org_b)));
+        assert!(copied[0].starts_with(sessions_root(&desktop_user_data_dir(&b)).join(acc_b).join(org_b)));
         let meta = read_json(&copied[0]).unwrap();
         let new_cli = meta["cliSessionId"].as_str().unwrap();
         assert_ne!(new_cli, CLI);
@@ -554,15 +634,91 @@ mod tests {
         )
         .unwrap();
 
-        let list = list_conversations(&a);
+        let list = list_conversations(&(&a).into());
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].kind, ConversationKind::Cli);
         assert_eq!(list[0].title, "Refactor");
 
-        let report = copy_conversation(&a, &list[0].key, &[b.clone()]).unwrap();
+        let report = copy_conversation(&(&a).into(), &list[0].key, &[b.clone()]).unwrap();
         assert_eq!(report.copied, vec!["B".to_string()]);
-        assert_eq!(list_conversations(&b).len(), 1);
+        assert_eq!(list_conversations(&(&b).into()).len(), 1);
 
-        assert!(copy_conversation(&a, "cli:../../etc/x.jsonl", &[b]).is_err());
+        assert!(copy_conversation(&(&a).into(), "cli:../../etc/x.jsonl", &[b]).is_err());
+    }
+
+    #[test]
+    fn links_a_side_session_to_its_parent() {
+        let mut s = store("tree");
+        let a = s.create_profile(CreateProfileInput { name: "A".into(), badge_color: None }).unwrap();
+        let dir = sessions_root(&desktop_user_data_dir(&a)).join(ACC).join(ORG);
+        fs::create_dir_all(&dir).unwrap();
+        let write = |name: &str, extra: &str| {
+            fs::write(
+                dir.join(format!("{name}.json")),
+                format!(r#"{{"sessionId":"{name}","cliSessionId":"{CLI}","title":"{name}"{extra}}}"#),
+            )
+            .unwrap();
+        };
+        write("local_parent", "");
+        write("local_child", r#","spawnedFrom":{"sessionId":"local_parent"}"#);
+        write("local_orphan", r#","spawnedFrom":{"sessionId":"local_gone"}"#);
+
+        let list = list_conversations(&(&a).into());
+        let parent_of = |title: &str| list.iter().find(|c| c.title == title).unwrap().parent_key.clone();
+        let parent = list.iter().find(|c| c.title == "local_parent").unwrap();
+        assert_eq!(parent_of("local_child"), Some(parent.key.clone()));
+        assert_eq!(parent_of("local_orphan"), None);
+        assert_eq!(parent_of("local_parent"), None);
+    }
+
+    #[test]
+    fn copies_from_a_source_outside_the_store() {
+        let mut s = store("default");
+        let b = s.create_profile(CreateProfileInput { name: "B".into(), badge_color: None }).unwrap();
+        let root = b.app_data_dir.parent().unwrap().join("native");
+        // Desktop folder not named "Claude", no CLI session besides its own.
+        let source = SessionSource {
+            id: DEFAULT_SOURCE_ID.into(),
+            user_data_dir: root.join("Claude-Data"),
+            claude_config_dir: root.join("dot-claude"),
+        };
+        let project = source.claude_config_dir.join("projects").join("C--work");
+        fs::create_dir_all(&project).unwrap();
+        fs::write(
+            project.join(format!("{CLI}.jsonl")),
+            format!("{{\"type\":\"user\",\"sessionId\":\"{CLI}\",\"message\":{{\"content\":\"hello\"}}}}\n"),
+        )
+        .unwrap();
+        // Works without any Desktop folder.
+        assert_eq!(list_conversations(&source)[0].kind, ConversationKind::Cli);
+
+        let meta_dir = sessions_root(&source.user_data_dir).join(ACC).join(ORG);
+        fs::create_dir_all(&meta_dir).unwrap();
+        fs::write(
+            meta_dir.join("local_abc.json"),
+            format!(r#"{{"cliSessionId":"{CLI}","title":"Native"}}"#),
+        )
+        .unwrap();
+        let list = list_conversations(&source);
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].kind, ConversationKind::Desktop);
+
+        // A transcript owned by a profile's Desktop is not a default session.
+        let owner_dir = sessions_root(&desktop_user_data_dir(&b)).join(ACC).join(ORG);
+        fs::create_dir_all(&owner_dir).unwrap();
+        let owner = owner_dir.join("local_owner.json");
+        fs::write(&owner, format!(r#"{{"cliSessionId":"{CLI}"}}"#)).unwrap();
+        let mut cli_view = list_conversations(&SessionSource {
+            user_data_dir: root.join("none"),
+            ..source.clone()
+        });
+        assert_eq!(cli_view.len(), 1);
+        hide_profile_sessions(&mut cli_view, std::slice::from_ref(&b));
+        assert!(cli_view.is_empty());
+        fs::remove_file(owner).unwrap();
+
+        let report = copy_conversation(&source, &list[0].key, &[b.clone()]).unwrap();
+        assert_eq!(report.copied, vec!["B".to_string()]);
+        assert_eq!(list_conversations(&(&b).into()).len(), 1);
     }
 }
