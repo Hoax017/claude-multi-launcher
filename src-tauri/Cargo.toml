@@ -1,6 +1,6 @@
 [package]
 name = "claude-multi-launcher"
-version = "0.4.4"
+version = "0.4.5"
 description = "Open-source multi-account launcher for Claude Desktop and Claude Code"
 authors = ["Claude-Switcher Contributors"]
 edition = "2021"
