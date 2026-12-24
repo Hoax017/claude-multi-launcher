@@ -284,7 +284,6 @@ export const ru: Messages = {
   "copyConv.restart": "Перезапустите {list}, чтобы увидеть её.",
   "copyConv.failed": "Ошибка копирования: {list}",
   "copyConv.defaultName": "Claude по умолчанию",
-  "copyConv.fromDefault": "Копировать из Claude по умолчанию",
   "settings.liveUsage": "Использование в реальном времени (API Anthropic)",
   "settings.liveUsageHint": "Обновляет использование за 5 ч и 7 дн каждые 2 мин через Anthropic, с входом Claude Code (CLI) каждого профиля. Работает только для профилей, чей CLI использовался в последние часы; остальные показывают данные Claude Desktop (с задержкой до 15 мин).",
   "usage.sampledLive": "В реальном времени от Anthropic, {date} ({age})",

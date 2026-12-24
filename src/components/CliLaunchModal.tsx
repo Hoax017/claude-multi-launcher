@@ -11,7 +11,7 @@ export function folderName(path: string): string {
 }
 
 export interface CliLaunchModalProps {
-  profile: Profile | null;
+  profile: Pick<Profile, "id" | "name" | "badgeColor" | "cliRecentDirs"> | null;
   busy: boolean;
   onClose: () => void;
   onLaunch: (profileId: string, dir: string) => Promise<void>;

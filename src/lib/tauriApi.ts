@@ -6,6 +6,7 @@ import type {
   CliPathStatus,
   ConversationSummary,
   CopyConversationReport,
+  DefaultInstall,
   CreateProfileInput,
   ExistingSessionInfo,
   ImportResult,
@@ -32,6 +33,9 @@ export const tauriApi = {
   updateSettings: (settings: AppSettings) =>
     invoke<AppSettings>("update_settings", { settings }),
   detectClaudePath: () => invoke<string | null>("detect_claude_path"),
+  getDefaultInstall: () => invoke<DefaultInstall | null>("get_default_install"),
+  stopDefaultInstall: () => invoke<void>("stop_default_install"),
+  launchDefaultInstall: () => invoke<void>("launch_default_install"),
   detectExistingSessionInfo: () =>
     invoke<ExistingSessionInfo>("detect_existing_session_info"),
   importExistingAccount: (

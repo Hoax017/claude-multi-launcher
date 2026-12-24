@@ -105,6 +105,14 @@ export interface LaunchResult {
   alreadyRunning: boolean;
 }
 
+/** The default Claude installation, outside the launcher's profiles. */
+export interface DefaultInstall {
+  pid: number | null;
+  cliRunning: boolean;
+  desktopAccount: AccountInfo | null;
+  usage: PlanUsage | null;
+}
+
 export interface ExistingSessionInfo {
   appDataClaudeDir: string | null;
   claudeCodeDir: string | null;

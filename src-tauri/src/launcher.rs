@@ -8,6 +8,7 @@ use std::process::{Child, Command, Stdio};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+use crate::conversations::DEFAULT_SOURCE_ID;
 use crate::profiles::{AppSettings, Profile, ProfileStatus, ProfileStore};
 
 /// Result returned after launching (or focusing) a Claude profile instance.
@@ -719,7 +720,7 @@ fn os_unix_candidates() -> Vec<PathBuf> {
 /// Removes Claude Code session variables inherited from the environment the
 /// launcher was started from (e.g. `CLAUDE_CODE_CHILD_SESSION` when started
 /// from a Claude Code terminal), so launched instances behave as top-level ones.
-fn strip_inherited_claude_env(cmd: &mut Command) {
+pub(crate) fn strip_inherited_claude_env(cmd: &mut Command) {
     for (key, _) in env::vars_os() {
         let upper = key.to_string_lossy().to_ascii_uppercase();
         // Claude Code / Agent SDK session variables (CLAUDE_CODE_*, CLAUDE_PID,
@@ -733,7 +734,9 @@ fn strip_inherited_claude_env(cmd: &mut Command) {
 
 /// Opens a new terminal window running the Claude Code CLI for `profile`,
 /// with `CLAUDE_CONFIG_DIR` pointing at the profile's own config folder.
-pub fn launch_cli(profile: &Profile, cwd: Option<&Path>) -> Result<(), String> {
+/// `None` is the default installation: the CLI keeps its usual config, and
+/// is only marked so the process scan finds it.
+pub fn launch_cli(profile: Option<&Profile>, cwd: Option<&Path>) -> Result<(), String> {
     #[cfg(target_os = "windows")]
     let cli_found = find_in_path("claude.exe").is_some();
     // An app started from the Finder only has a minimal PATH: ask the login shell.
@@ -748,8 +751,10 @@ pub fn launch_cli(profile: &Profile, cwd: Option<&Path>) -> Result<(), String> {
                 .into(),
         );
     }
-    fs::create_dir_all(&profile.claude_config_dir)
-        .map_err(|e| format!("Could not create the config folder: {e}"))?;
+    if let Some(profile) = profile {
+        fs::create_dir_all(&profile.claude_config_dir)
+            .map_err(|e| format!("Could not create the config folder: {e}"))?;
+    }
     let home = match cwd {
         Some(dir) if dir.is_dir() => dir.to_path_buf(),
         Some(dir) => return Err(format!("Folder not found: {}", dir.display())),
@@ -763,9 +768,15 @@ pub fn launch_cli(profile: &Profile, cwd: Option<&Path>) -> Result<(), String> {
         // `start` gives the terminal its own console (a GUI parent has no
         // stdin, so a directly spawned cmd would read EOF and close at once).
         // The title doubles as a marker so the process scan can find it.
-        let marker = crate::process_scan::cli_marker(&profile.id);
+        let marker = match profile {
+            Some(profile) => crate::process_scan::cli_marker(&profile.id),
+            None => crate::process_scan::cli_marker(DEFAULT_SOURCE_ID),
+        };
         let mut cmd = Command::new("cmd");
-        apply_cli_env(&mut cmd, profile);
+        match profile {
+            Some(profile) => apply_cli_env(&mut cmd, profile),
+            None => strip_inherited_claude_env(&mut cmd),
+        }
         cmd
             .raw_arg(format!(
                 "/d /c start \"{marker}\" cmd /d /k \"title {marker} && claude\""
@@ -780,19 +791,21 @@ pub fn launch_cli(profile: &Profile, cwd: Option<&Path>) -> Result<(), String> {
     {
         // Terminal runs the user's login shell, so PATH is the usual one. The
         // `CML_PROFILE_ID` variable marks the CLI process for the process scan.
-        let extra_env: String = profile
-            .env_vars
-            .iter()
-            .map(|(k, v)| format!("{}={} ", k, macos::sh_quote(v)))
-            .collect();
-        let shell_cmd = format!(
-            "cd {} && {}{}={} CLAUDE_CONFIG_DIR={} claude",
-            macos::sh_quote(&home.to_string_lossy()),
-            extra_env,
-            crate::process_scan::CLI_PROFILE_ENV,
-            macos::sh_quote(&profile.id),
-            macos::sh_quote(&profile.claude_config_dir.to_string_lossy()),
-        );
+        let marker = format!("{}={} ", crate::process_scan::CLI_PROFILE_ENV, DEFAULT_SOURCE_ID);
+        let env: String = profile.map_or(marker, |profile| {
+            let extra: String = profile
+                .env_vars
+                .iter()
+                .map(|(k, v)| format!("{}={} ", k, macos::sh_quote(v)))
+                .collect();
+            format!(
+                "{extra}{}={} CLAUDE_CONFIG_DIR={} ",
+                crate::process_scan::CLI_PROFILE_ENV,
+                macos::sh_quote(&profile.id),
+                macos::sh_quote(&profile.claude_config_dir.to_string_lossy()),
+            )
+        });
+        let shell_cmd = format!("cd {} && {env}claude", macos::sh_quote(&home.to_string_lossy()));
         let script = format!(
             "tell application \"Terminal\" to do script {}",
             macos::applescript_string(&shell_cmd)
@@ -809,7 +822,13 @@ pub fn launch_cli(profile: &Profile, cwd: Option<&Path>) -> Result<(), String> {
     #[cfg(all(unix, not(target_os = "macos")))]
     {
         let mut cmd = Command::new("x-terminal-emulator");
-        apply_cli_env(&mut cmd, profile);
+        match profile {
+            Some(profile) => apply_cli_env(&mut cmd, profile),
+            None => {
+                strip_inherited_claude_env(&mut cmd);
+                cmd.env(crate::process_scan::CLI_PROFILE_ENV, DEFAULT_SOURCE_ID);
+            }
+        }
         cmd.args(["-e", "claude"])
             .current_dir(&home)
             .spawn()
@@ -950,7 +969,7 @@ pub(crate) fn is_pid_alive(pid: u32) -> bool {
 }
 
 #[cfg(target_os = "windows")]
-fn terminate_pid(pid: u32) -> Result<(), std::io::Error> {
+pub(crate) fn terminate_pid(pid: u32) -> Result<(), std::io::Error> {
     use windows_sys::Win32::Foundation::CloseHandle;
     use windows_sys::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
 
@@ -974,7 +993,7 @@ fn terminate_pid(pid: u32) -> Result<(), std::io::Error> {
 }
 
 #[cfg(not(target_os = "windows"))]
-fn terminate_pid(pid: u32) -> Result<(), std::io::Error> {
+pub(crate) fn terminate_pid(pid: u32) -> Result<(), std::io::Error> {
     let status = Command::new("kill")
         .args(["-TERM", &pid.to_string()])
         .status()?;
@@ -988,7 +1007,7 @@ fn terminate_pid(pid: u32) -> Result<(), std::io::Error> {
 }
 
 #[cfg(target_os = "windows")]
-fn focus_window_by_pid(pid: u32) -> bool {
+pub(crate) fn focus_window_by_pid(pid: u32) -> bool {
     use windows_sys::Win32::Foundation::{HWND, LPARAM};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetWindowThreadProcessId, IsIconic, IsWindowVisible, SetForegroundWindow,
@@ -1030,7 +1049,7 @@ fn focus_window_by_pid(pid: u32) -> bool {
 }
 
 #[cfg(target_os = "macos")]
-fn focus_window_by_pid(pid: u32) -> bool {
+pub(crate) fn focus_window_by_pid(pid: u32) -> bool {
     use objc2_app_kit::{NSApplicationActivationOptions, NSRunningApplication};
     let Ok(pid) = libc::pid_t::try_from(pid) else {
         return false;
@@ -1042,7 +1061,7 @@ fn focus_window_by_pid(pid: u32) -> bool {
 }
 
 #[cfg(all(unix, not(target_os = "macos")))]
-fn focus_window_by_pid(_pid: u32) -> bool {
+pub(crate) fn focus_window_by_pid(_pid: u32) -> bool {
     false
 }
 

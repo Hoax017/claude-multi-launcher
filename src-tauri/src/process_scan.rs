@@ -72,6 +72,16 @@ impl ProcessScan {
         self.desktop_proc(user_data_dir).map(|p| p.pid)
     }
 
+    /// Main Claude Desktop process of the default installation: `executable`
+    /// run without its own `--user-data-dir`.
+    pub fn default_desktop_pid(&self, executable: &Path) -> Option<u32> {
+        self.procs
+            .iter()
+            .filter(|p| p.exe.as_deref() == Some(executable))
+            .find(|p| !p.cmd.contains("--type=") && !p.cmd.contains("--user-data-dir"))
+            .map(|p| p.pid)
+    }
+
     /// Executable the profile's main Claude Desktop process runs from.
     pub fn desktop_exe(&self, user_data_dir: &Path) -> Option<PathBuf> {
         self.desktop_proc(user_data_dir).and_then(|p| p.exe.clone())

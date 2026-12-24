@@ -2,6 +2,7 @@ pub mod account;
 pub mod cli;
 pub mod cli_path;
 pub mod conversations;
+pub mod default_install;
 pub mod folder_lock;
 pub mod i18n;
 pub mod import_check;
@@ -363,12 +364,14 @@ fn launch_profile_cli(
     profile_id: String,
     cwd: Option<PathBuf>,
 ) -> Result<(), String> {
-    {
+    if profile_id == conversations::DEFAULT_SOURCE_ID {
+        launcher::launch_cli(None, cwd.as_deref())?;
+    } else {
         let mut store = lock_store(&state)?;
         let profile = store
             .get_profile(&profile_id)
             .ok_or_else(|| format!("Profile not found: {profile_id}"))?;
-        launcher::launch_cli(profile, cwd.as_deref())?;
+        launcher::launch_cli(Some(profile), cwd.as_deref())?;
         if let Some(dir) = cwd.as_deref() {
             store
                 .record_cli_dir(&profile_id, dir)
@@ -446,6 +449,26 @@ fn session_source(
 }
 
 #[tauri::command]
+async fn get_default_install(
+    state: State<'_, AppState>,
+) -> Result<Option<default_install::DefaultInstall>, String> {
+    let settings = lock_store(&state)?.settings().clone();
+    Ok(default_install::info(&settings))
+}
+
+#[tauri::command]
+async fn stop_default_install(state: State<'_, AppState>) -> Result<(), String> {
+    let settings = lock_store(&state)?.settings().clone();
+    default_install::stop(&settings)
+}
+
+#[tauri::command]
+async fn launch_default_install(state: State<'_, AppState>) -> Result<(), String> {
+    let settings = lock_store(&state)?.settings().clone();
+    default_install::launch(&settings)
+}
+
+#[tauri::command]
 fn list_conversations(
     state: State<'_, AppState>,
     profile_id: String,
@@ -480,20 +503,25 @@ fn copy_conversation(
 }
 
 /// Whether the `claude-launcher` terminal command is in the user's PATH.
+///
+/// Async: on macOS and Linux it may start the login shell (seconds), which
+/// must not freeze the window.
 #[tauri::command]
-fn get_cli_command_status() -> cli_path::CliPathStatus {
-    cli_path::status()
+async fn get_cli_command_status() -> Result<cli_path::CliPathStatus, String> {
+    tauri::async_runtime::spawn_blocking(cli_path::status)
+        .await
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
-fn install_cli_command(state: State<'_, AppState>) -> Result<cli_path::CliPathStatus, String> {
+async fn install_cli_command(state: State<'_, AppState>) -> Result<cli_path::CliPathStatus, String> {
     cli_path::install()?;
     lock_store(&state)?.set_cli_command_opt_out(false).map_err(|e| e.to_string())?;
     Ok(cli_path::status())
 }
 
 #[tauri::command]
-fn uninstall_cli_command(state: State<'_, AppState>) -> Result<cli_path::CliPathStatus, String> {
+async fn uninstall_cli_command(state: State<'_, AppState>) -> Result<cli_path::CliPathStatus, String> {
     cli_path::uninstall()?;
     lock_store(&state)?.set_cli_command_opt_out(true).map_err(|e| e.to_string())?;
     Ok(cli_path::status())
@@ -671,6 +699,9 @@ pub fn run() {
             get_cli_command_status,
             install_cli_command,
             uninstall_cli_command,
+            get_default_install,
+            launch_default_install,
+            stop_default_install,
             list_conversations,
             copy_conversation,
         ])

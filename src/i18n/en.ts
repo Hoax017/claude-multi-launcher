@@ -276,7 +276,6 @@ export const en = {
   "copyConv.restart": "Restart {list} to see it.",
   "copyConv.failed": "Copy failed: {list}",
   "copyConv.defaultName": "Default Claude",
-  "copyConv.fromDefault": "Copy from default Claude",
   "settings.liveUsage": "Live usage (Anthropic API)",
   "settings.liveUsageHint": "Refreshes 5h and 7d usage every 2 min from Anthropic, with each profile's Claude Code (CLI) sign-in. Works only for profiles whose CLI was used in the last few hours; the others keep Claude Desktop's reading (up to 15 min old).",
   "usage.sampledLive": "Live from Anthropic on {date} ({age})",

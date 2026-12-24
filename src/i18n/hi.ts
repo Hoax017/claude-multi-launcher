@@ -272,7 +272,6 @@ export const hi: Messages = {
   "copyConv.restart": "देखने के लिए {list} को फिर से शुरू करें।",
   "copyConv.failed": "कॉपी विफल: {list}",
   "copyConv.defaultName": "डिफ़ॉल्ट Claude",
-  "copyConv.fromDefault": "डिफ़ॉल्ट Claude से कॉपी करें",
   "settings.liveUsage": "लाइव उपयोग (Anthropic API)",
   "settings.liveUsageHint": "हर प्रोफ़ाइल के Claude Code (CLI) साइन-इन से, हर 2 मिनट में Anthropic से 5 घंटे और 7 दिन का उपयोग ताज़ा करता है। केवल उन प्रोफ़ाइलों के लिए काम करता है जिनका CLI पिछले कुछ घंटों में इस्तेमाल हुआ; बाकी Claude Desktop की रीडिंग (15 मिनट तक पुरानी) दिखाती हैं।",
   "usage.sampledLive": "{date} को Anthropic से लाइव ({age})",

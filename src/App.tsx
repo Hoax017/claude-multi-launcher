@@ -4,8 +4,16 @@ import {
   type ProfileModalMode,
 } from "./components/AddProfileModal";
 import { BrandMark } from "./components/BrandMark";
+import {
+  DEFAULT_BADGE_COLOR,
+  DefaultProfileCard,
+} from "./components/DefaultProfileCard";
 import { ProfileCard } from "./components/ProfileCard";
-import { CliLaunchModal, folderName } from "./components/CliLaunchModal";
+import {
+  CliLaunchModal,
+  folderName,
+  type CliLaunchModalProps,
+} from "./components/CliLaunchModal";
 import {
   CopyConversationModal,
   DEFAULT_SOURCE_ID,
@@ -34,6 +42,7 @@ import { setLanguage, useT } from "./i18n";
 import type {
   AppPaths,
   AppSettings,
+  DefaultInstall,
   ExistingSessionInfo,
   ImportSources,
   Profile,
@@ -80,15 +89,20 @@ export function App() {
   const [modalOpen, setModalOpen] = useState(false);
   const [modalMode, setModalMode] = useState<ProfileModalMode>("create");
   const [editingProfile, setEditingProfile] = useState<Profile | null>(null);
-  const [cliChooserProfile, setCliChooserProfile] = useState<Profile | null>(null);
+  const [cliChooserProfile, setCliChooserProfile] =
+    useState<CliLaunchModalProps["profile"]>(null);
   const [copySource, setCopySource] = useState<CopySource | null>(null);
-  const [hasDefaultInstall, setHasDefaultInstall] = useState(false);
+  const [defaultInstall, setDefaultInstall] = useState<DefaultInstall | null>(null);
 
+  // The status monitor only watches profiles: poll the default installation.
   useEffect(() => {
-    void tauriApi
-      .detectExistingSessionInfo()
-      .then((info) => setHasDefaultInstall(!!(info.appDataClaudeDir || info.claudeCodeDir)))
-      .catch(() => {});
+    const read = () =>
+      void tauriApi.getDefaultInstall().then(setDefaultInstall).catch(() => {});
+    read();
+    const timer = window.setInterval(() => {
+      if (!document.hidden) read();
+    }, 3000);
+    return () => window.clearInterval(timer);
   }, []);
 
   // The tray popup asks the main window to show the CLI folder chooser.
@@ -401,22 +415,6 @@ export function App() {
             >
               {t("app.importAccount")}
             </button>
-            {hasDefaultInstall && profiles.length > 0 && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() =>
-                  setCopySource({
-                    id: DEFAULT_SOURCE_ID,
-                    name: t("copyConv.defaultName"),
-                    badgeColor: "#D97757",
-                  })
-                }
-                className="rounded-lg border border-neutral-700 bg-neutral-900 px-3 py-2 text-xs font-medium text-neutral-200 hover:bg-neutral-800 disabled:opacity-40 cursor-pointer"
-              >
-                {t("copyConv.fromDefault")}
-              </button>
-            )}
             <button
               type="button"
               disabled={busy}
@@ -571,7 +569,34 @@ export function App() {
               </div>
             </div>
           ) : (
-            profiles.map((profile) => (
+            <>
+            {defaultInstall && (
+              <DefaultProfileCard
+                install={defaultInstall}
+                busy={busy}
+                onLaunch={() =>
+                  void runAction(() => tauriApi.launchDefaultInstall())
+                }
+                onStop={() => void runAction(() => tauriApi.stopDefaultInstall())}
+                onLaunchCli={(dir) => void handleLaunchCli(DEFAULT_SOURCE_ID, dir)}
+                onPickCliFolder={() =>
+                  setCliChooserProfile({
+                    id: DEFAULT_SOURCE_ID,
+                    name: t("copyConv.defaultName"),
+                    badgeColor: DEFAULT_BADGE_COLOR,
+                    cliRecentDirs: [],
+                  })
+                }
+                onCopyConversation={() =>
+                  setCopySource({
+                    id: DEFAULT_SOURCE_ID,
+                    name: t("copyConv.defaultName"),
+                    badgeColor: DEFAULT_BADGE_COLOR,
+                  })
+                }
+              />
+            )}
+            {profiles.map((profile) => (
               <ProfileCard
                 key={profile.id}
                 profile={profile}
@@ -588,7 +613,8 @@ export function App() {
                 onCopyConversation={setCopySource}
                 onDelete={handleDelete}
               />
-            ))
+            ))}
+            </>
           )}
         </section>
       </div>

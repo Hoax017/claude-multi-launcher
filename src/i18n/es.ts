@@ -274,7 +274,6 @@ export const es: Messages = {
   "copyConv.restart": "Reinicia {list} para verla.",
   "copyConv.failed": "Error al copiar: {list}",
   "copyConv.defaultName": "Claude predeterminado",
-  "copyConv.fromDefault": "Copiar desde Claude predeterminado",
   "settings.liveUsage": "Uso en directo (API de Anthropic)",
   "settings.liveUsageHint": "Actualiza el uso de 5 h y 7 d cada 2 min desde Anthropic, con la sesión de Claude Code (CLI) de cada perfil. Solo funciona en perfiles cuyo CLI se usó en las últimas horas; los demás conservan la lectura de Claude Desktop (hasta 15 min de retraso).",
   "usage.sampledLive": "En directo de Anthropic el {date} ({age})",
